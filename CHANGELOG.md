@@ -84,6 +84,43 @@ All notable changes to this project are documented in this file. The format is b
 - **Secrets at rest**: the credential-bearing columns and settings (LLM API keys and proxy, task credentials, MCP server env, notification channel config, search and proxy settings), the exec spec of custom tools and the evidence snapshot heads are encrypted in PostgreSQL with AES-256-GCM (`enc:v1:`) using `VH_SECRET_KEY`, else `keys/secret.key`; existing plaintext rows are backfilled once at startup, and a missing or wrong key while encrypted data exists refuses to start. This protects database dumps and backups, not a running instance (#213, #216, #217, #218).
 - **URL credentials are dropped before storage**: scan and bbot ingestion, the asset store and archive restore strip URL userinfo, so `https://user:pass@host/app` is stored and matched as `https://host/app` (#222, #223, #224).
 
+## [0.7.0] - 2026-11-29
+
+**First public build of the VulnHunter fork**, based on `BaaRai/ARTEX` `main` @ `65045ef`
+(2026-11-18), which is the English translation fork of ARTEX by Autumn-27. Same AGPL-3.0
+license; see [NOTICE.md](NOTICE.md) for the full statement of changes.
+
+### Added
+
+- **Derivative-work notice**: `NOTICE.md` plus a notice block at the top of the README, naming the
+  upstream chain (`BaaRai/ARTEX` → ARTEX by Autumn-27), the base revision, the categories of local
+  change and the modification dates, as AGPL-3.0 §5 requires. Upstream `LICENSE` and copyright
+  notices are kept verbatim.
+- `cmd/vulnhunter/`: the fork's own command entry point (the binary no longer ships under the
+  upstream name).
+- `cmd/dbq/`: a small read-only database query helper for operators.
+
+### Changed
+
+- **Rebranding**: `ARTEX` → `VulnHunter` across the Go module path, CLI, log prefixes, web UI copy,
+  browser-extension titles, Docker build arg and release artifact names; `ARTEX_*` environment
+  variables become `VH_*`; repository references (update-check endpoint, badges, SECURITY.md
+  reporting channel) point at this repository.
+- **Planning never executes**: the planner lane runs without `Bash`, `MultiEdit`, `Glob` and `Grep`.
+  A planner-side probe skips the eight worker discipline gates and the fact write-path, so the
+  planner's only route to the target is a dispatched intent. Regression context is recorded next to
+  `defaultToolsExcept` in `agent/planner.go`.
+
+### Fixed
+
+- `gofmt` gate: 96 Go files were unformatted after the rebrand, failing CI's first gate.
+- `web/scripts/upload.test.mjs`: the upload-limit message is now Chinese; the assertion regex
+  follows it (`/512 MiB 上传上限/`).
+- `TestPlannerToolCallReachesHooks` scripted a `Bash` call against a lane that no longer owns the
+  tool; it now scripts `Write` and still proves the blocking hook runs before execution.
+- `.gitattributes`: `*.go` is pinned to `eol=lf`, so a Windows checkout cannot silently produce CRLF
+  working copies that pass or fail `gofmt` differently from CI.
+
 ## [0.6.0] - 2026-11-12
 
 Machine-checked finding verification (S1), intercept decisions traced to their actor, configurable notification limits, prompt hardening and goal guards from the #124 agentic audit, the target gate (S3b phase 1 and step 2.1, off by default and API-only), intent claim leases, and checksum-verified tool downloads in the Docker image.
