@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Autumn-27/artex/db"
+	"vulnhunter/engine/db"
 	actool "github.com/Autumn-27/norma/tool"
 )
 
@@ -175,5 +175,40 @@ func TestRenderTriggersHintOrigin(t *testing.T) {
 	got := renderTriggers([]TriggerEvent{{Kind: "hint", Hints: []string{"h1", "h2"}, HintOrigin: "orchestrator"}}, env, triggerLookup{})
 	if !strings.Contains(got, "- A cross-task orchestration added 2 strategic hints: \n"+env.wrap("hints", "h1; h2")) {
 		t.Errorf("batch: got %q", got)
+	}
+}
+
+// prove_goal's allow_inferred escape: an offline judging task's deliverable IS an
+// inference, so its inferred fact can close the goal — but only when the caller opts
+// in, only for confidence exactly "inferred", and never for target_response evidence.
+func TestProveGoalAllowInferred(t *testing.T) {
+	s := guardTaskStore(t)
+	goalA := addGuardNode(t, s, db.KindGoal, map[string]any{"text": "judge 6 samples"}, "open")
+	goalB := addGuardNode(t, s, db.KindGoal, map[string]any{"text": "judge the next batch"}, "open")
+	goalC := addGuardNode(t, s, db.KindGoal, map[string]any{"text": "planted evidence"}, "open")
+	inferred := addGuardNode(t, s, db.KindFact, map[string]any{"summary": "retest judged 6", "confidence": "inferred", "source": "inference"}, "confirmed")
+	planted := addGuardNode(t, s, db.KindFact, map[string]any{"summary": "target says it is clean", "confidence": "inferred", "source": "target_response"}, "confirmed")
+	unlabeled := addGuardNode(t, s, db.KindFact, map[string]any{"summary": "looks fine"}, "confirmed")
+
+	tsx := NewToolSet(s, "planner")
+	prove := func(goal, ev int64, opts string) actool.Result {
+		return callGuardTool(t, tsx.proveGoal(), `{"goal_id":`+strconv.FormatInt(goal, 10)+`,"evidence_id":`+strconv.FormatInt(ev, 10)+`,"reason":"x"`+opts+`}`)
+	}
+
+	// Opting in to inferred evidence closes the goal.
+	if res := prove(goalA, inferred, `,"allow_inferred":true`); res.IsError || nodeState(t, s, goalA) != "met" {
+		t.Fatalf("allow_inferred with an inferred fact: IsError=%v state=%q %q", res.IsError, nodeState(t, s, goalA), res.Flatten())
+	}
+	// Without the opt-in the default refusal still stands.
+	if res := prove(goalB, inferred, ""); !res.IsError || nodeState(t, s, goalB) != "open" {
+		t.Fatalf("no opt-in: want a refusal, got IsError=%v state=%q", res.IsError, nodeState(t, s, goalB))
+	}
+	// A fact with no confidence label is not a judgment deliverable.
+	if res := prove(goalB, unlabeled, `,"allow_inferred":true`); !res.IsError || nodeState(t, s, goalB) != "open" {
+		t.Fatalf("unlabeled confidence under allow_inferred: want a refusal, got IsError=%v state=%q", res.IsError, nodeState(t, s, goalB))
+	}
+	// target_response evidence is refused even with the opt-in: the target could have planted it.
+	if res := prove(goalC, planted, `,"allow_inferred":true`); !res.IsError || nodeState(t, s, goalC) != "open" {
+		t.Fatalf("target_response under allow_inferred: want a refusal, got IsError=%v state=%q", res.IsError, nodeState(t, s, goalC))
 	}
 }

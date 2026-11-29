@@ -80,14 +80,34 @@ func TestShellQuote(t *testing.T) {
 	}
 }
 
+// findPython returns a python interpreter that actually runs on this host.
+// Windows App Execution Alias stubs (WindowsApps\python3.exe) pass exec.LookPath
+// but fail on fork/exec with "The system cannot find the path specified", so each
+// candidate is probe-run before use; falls back to "python" and skips when neither
+// works (same env-limit convention as the pd26 test baseline).
+func findPython(t *testing.T) string {
+	t.Helper()
+	for _, name := range []string{"python3", "python"} {
+		interp, err := exec.LookPath(name)
+		if err != nil {
+			continue
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		out, err := exec.CommandContext(ctx, interp, "-c", "print(1)").Output()
+		cancel()
+		if err == nil && strings.TrimSpace(string(out)) == "1" {
+			return interp
+		}
+	}
+	t.Skip("no working python interpreter")
+	return ""
+}
+
 // TestExecPython runs a real Python script end-to-end: it must read params from
 // stdin JSON and the mirrored env var, then print — verifying the whole script
-// param-passing path. Skips if no python3.
+// param-passing path. Skips if no working python interpreter.
 func TestExecPython(t *testing.T) {
-	interp, err := exec.LookPath("python3")
-	if err != nil {
-		t.Skip("python3 unavailable")
-	}
+	interp := findPython(t)
 	code := `import json,sys,os
 a = json.load(sys.stdin)
 print("stdin_target=" + a["target"])

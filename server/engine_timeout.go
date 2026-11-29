@@ -8,8 +8,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/Autumn-27/artex/agent"
-	"github.com/Autumn-27/artex/db"
+	"vulnhunter/engine/agent"
+	"vulnhunter/engine/db"
 )
 
 // Task-level timeout coordinator (see docs/task-timeout-and-settle-design.md §4/§8.5).
@@ -118,6 +118,7 @@ func (e *Engine) resetTimeoutRevival(taskID string) {
 func (e *Engine) resetSettledRun(taskID string) {
 	e.settling.Delete(taskID)
 	e.budgets.Delete(taskID)
+	e.stallReset(taskID) // a revived run starts with a clean stall counter (PD3)
 	if e.m != nil && e.m.pg != nil {
 		if n, err := strconv.ParseInt(taskID, 10, 64); err == nil {
 			if err := e.m.pg.ClearRunEndReason(n); err != nil {

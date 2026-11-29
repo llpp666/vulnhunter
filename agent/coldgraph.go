@@ -19,7 +19,7 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/Autumn-27/artex/db"
+	"vulnhunter/engine/db"
 )
 
 // cgNode is the minimal node view the cold-graph algorithms need.

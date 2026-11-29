@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/Autumn-27/artex/egress"
+	"vulnhunter/engine/egress"
 	mproxy "github.com/lqqyt2423/go-mitmproxy/proxy"
 )
 

@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Autumn-27/artex/agent"
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/llmrec"
+	"vulnhunter/engine/agent"
+	"vulnhunter/engine/db"
+	"vulnhunter/engine/llmrec"
 	"github.com/Autumn-27/norma/llm"
 )
 

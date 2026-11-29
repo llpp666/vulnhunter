@@ -13,9 +13,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/Autumn-27/artex/agent"
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/evidence"
+	"vulnhunter/engine/agent"
+	"vulnhunter/engine/db"
+	"vulnhunter/engine/evidence"
 )
 
 // S1 receipt check. A finding is verified only when a proof/verification

@@ -1,13 +1,32 @@
 package agent
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 )
+
+// symlinkOrSkip creates one symbolic link for the confinement fixture, or skips the
+// test when this machine refuses to grant the privilege a link needs. Windows only
+// allows unprivileged symlinks in Developer Mode and otherwise fails with
+// ERROR_PRIVILEGE_NOT_HELD (1314); Unix without CAP_FOWNER/protected_symlinks
+// returns EPERM. The confinement check cannot be expressed without a real link, and
+// leaving it red on every such box hides the next real regression.
+func symlinkOrSkip(t *testing.T, oldname, newname string) {
+	t.Helper()
+	if err := os.Symlink(oldname, newname); err != nil {
+		var errno syscall.Errno
+		if errors.As(err, &errno) && (errno == 1314 || errno == syscall.EPERM) {
+			t.Skipf("symlinks are not permitted here (%v): the fixture needs one", err)
+		}
+		t.Fatalf("symlink %s -> %s: %v", newname, oldname, err)
+	}
+}
 
 // A hand-written nmap -oX fixture. It carries instruction-shaped target text
 // that must stay inside a quoted fact detail.
@@ -143,15 +162,9 @@ func TestOpenScanOutputConfinement(t *testing.T) {
 		t.Fatal(err)
 	}
 	write(filepath.Join(root, "sub", "in.xml"))
-	if err := os.Symlink(filepath.Join(outside, "secret.xml"), filepath.Join(root, "link.xml")); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(outside, filepath.Join(root, "dir")); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(filepath.Join(root, "ok.xml"), filepath.Join(root, "inner.xml")); err != nil {
-		t.Fatal(err)
-	}
+	symlinkOrSkip(t, filepath.Join(outside, "secret.xml"), filepath.Join(root, "link.xml"))
+	symlinkOrSkip(t, outside, filepath.Join(root, "dir"))
+	symlinkOrSkip(t, filepath.Join(root, "ok.xml"), filepath.Join(root, "inner.xml"))
 	big, err := os.Create(filepath.Join(root, "big.xml"))
 	if err != nil {
 		t.Fatal(err)

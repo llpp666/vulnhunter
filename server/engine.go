@@ -11,9 +11,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/Autumn-27/artex/agent"
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/intercept"
+	"vulnhunter/engine/agent"
+	"vulnhunter/engine/db"
+	"vulnhunter/engine/intercept"
 	"github.com/Autumn-27/norma/harness"
 	"github.com/Autumn-27/norma/llm"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -72,6 +72,17 @@ const (
 	modelErrorRetries      = 2               // extra reruns after a model_error finish
 	modelErrorRetryBackoff = 3 * time.Second // backoff before each retry
 	workControlWaitTimeout = 30 * time.Second
+	// plannerStallLimit is how many consecutive no-op planning rounds (goal still
+	// unmet, frontier drained, open-goal state unchanged) may pass before the
+	// engine forces the settle sequence. Without it a judge/analysis task whose
+	// goal the planner cannot mechanically accept — or that it simply never calls
+	// prove_goal for — spins heartbeat rounds forever in status=running (PD3).
+	plannerStallLimit = 3
+	// plannerErrorRetryLimit is how many times a planning round that died on a
+	// model error is re-queued with backoff. Beyond it the task falls back to the
+	// heartbeat (a persistently broken upstream should not be hammered), and the
+	// deadline coordinator still settles it as timeout (PD21).
+	plannerErrorRetryLimit = 3
 )
 
 var errWorkControlConflict = errors.New("work control conflict")
@@ -142,6 +153,19 @@ type Engine struct {
 	steerBox map[int64][]string
 
 	plannerRound sync.Map // taskID -> int, planner round counter (for UI round separators)
+	// PD3 stall detector: consecutive completed planning rounds that left the goal
+	// unmet, the frontier drained and the open-goal state unchanged (no intent
+	// dispatched, no goal proven). At plannerStallLimit the settle sequence runs
+	// (one final judgment round, then a terminal state) instead of heartbeat-
+	// spinning in status=running forever.
+	stallRounds sync.Map // taskID -> int
+
+	// PD21 planner-error retry: consecutive planning rounds that died on a model
+	// error (upstream empty stream / 5xx) while goals were still open. The only
+	// other wake-up is the heartbeat, whose floor is 600s — longer than most
+	// deadlines — so without this a single upstream hiccup parked the task in
+	// status=running until it timed out, with the evidence already in the graph.
+	planErrRounds sync.Map // taskID -> int
 
 	// Task-level timeout (see docs/task-timeout-and-settle-design.md):
 	settling     sync.Map // taskID -> bool, the task has entered the settlement sequence (stop dispatching/claiming intents)
@@ -179,6 +203,63 @@ func (e *Engine) nextPlannerRound(taskID string) int {
 	n := v.(int) + 1
 	e.plannerRound.Store(taskID, n)
 	return n
+}
+
+// stallTick records one more no-op planning round (goal unmet, frontier drained,
+// open-goal state unchanged) and returns the running count (PD3).
+func (e *Engine) stallTick(taskID string) int {
+	v, _ := e.stallRounds.LoadOrStore(taskID, 0)
+	n := v.(int) + 1
+	e.stallRounds.Store(taskID, n)
+	return n
+}
+
+// stallReset clears the stall counter: the last round made progress (dispatched
+// an intent, proved a goal, or the goal set changed), or the task revived.
+func (e *Engine) stallReset(taskID string) { e.stallRounds.Delete(taskID) }
+
+// planErrTick records one more planning round that died on a model error and
+// returns the running count (PD21).
+func (e *Engine) planErrTick(taskID string) int {
+	v, _ := e.planErrRounds.LoadOrStore(taskID, 0)
+	n := v.(int) + 1
+	e.planErrRounds.Store(taskID, n)
+	return n
+}
+
+// planErrReset clears the counter: a round completed (whether or not it proved
+// anything) or the task revived.
+func (e *Engine) planErrReset(taskID string) { e.planErrRounds.Delete(taskID) }
+
+// plannerErrorBackoff is the pause before re-queueing a planning round that died
+// on a model error. Escalating: an upstream that just answered with an empty body
+// usually needs a few seconds, but a genuinely broken one should not be hammered.
+func plannerErrorBackoff(n int) time.Duration {
+	switch {
+	case n <= 1:
+		return 15 * time.Second
+	case n == 2:
+		return 30 * time.Second
+	default:
+		return 60 * time.Second
+	}
+}
+
+// allGoalsMet reads completion off the goal graph instead of a planner round's
+// return value. prove_goal / goal_met record "met" as a side effect, so the graph
+// is the only place that still knows the task finished when the round carrying
+// that call fails afterwards. A task with no goal nodes never counts as met.
+func (e *Engine) allGoalsMet(t *Task) (bool, int) {
+	goals, err := t.Store.ListByKind(db.KindGoal, 1000)
+	if err != nil || len(goals) == 0 {
+		return false, 0
+	}
+	for _, g := range goals {
+		if g.State != "met" {
+			return false, len(goals)
+		}
+	}
+	return true, len(goals)
 }
 
 // Pause stops a task: marks it paused AND cancels any in-flight planner/worker run
@@ -346,6 +427,8 @@ func (e *Engine) StopTask(taskID string) {
 	e.paused.Delete(taskID)
 	e.dropCnt.Delete(taskID)
 	e.plannerRound.Delete(taskID)
+	e.stallRounds.Delete(taskID)
+	e.planErrRounds.Delete(taskID)
 	e.settling.Delete(taskID)
 	e.deadline.Delete(taskID)
 	e.stamped.Delete(taskID)
@@ -918,6 +1001,62 @@ func (e *Engine) plannerGateContext(ctx context.Context, t *Task, wait time.Dura
 	return intercept.WithTargetScope(ctx, t.targetScope(wait))
 }
 
+// plannerRoundIdle reports whether a finished (non-met, non-error) planning round
+// made no progress: the open-goal fingerprint is unchanged from the previous
+// round and no intent is open or running. Pure so the PD3 stall predicate is
+// testable without a database.
+func plannerRoundIdle(prevFP string, hadPrev bool, fp string, active bool) bool {
+	return hadPrev && prevFP == fp && !active
+}
+
+// trackPlannerProgress is the PD3 stall detector, run after a planning round that
+// was neither met nor errored. A round that leaves the goal unmet, the frontier
+// drained and the open-goal state unchanged (the same fingerprint as before the
+// round) produced neither an intent nor a proof: count it. At plannerStallLimit
+// consecutive such rounds the task would otherwise spin heartbeat rounds in
+// status=running forever — facts already recorded, nothing left to dispatch, the
+// planner never calling prove_goal (observed on judge/analysis tasks whose goal it
+// cannot mechanically accept). The settle sequence runs instead: one final planner
+// round carrying the task-endgame words (final goal judgment: prove_goal for goals
+// proven by evidence, no new intents), then a terminal state — done when that
+// round proves the goal, timeout otherwise.
+func (e *Engine) trackPlannerProgress(ctx context.Context, t *Task) {
+	fp, err := t.Store.OpenGoalFingerprint()
+	if err != nil {
+		e.stallReset(t.ID)
+		return
+	}
+	prev, had := e.goalFP.Load(t.ID)
+	prevFP, _ := prev.(string)
+	active, aerr := t.Store.HasActiveIntent()
+	if aerr != nil || !plannerRoundIdle(prevFP, had, fp, active) {
+		e.stallReset(t.ID) // the round progressed, or work is queued/running
+		return
+	}
+	n := e.stallTick(t.ID)
+	if n < plannerStallLimit {
+		// Nothing is in flight and the goal state did not move: this round was a
+		// no-op, which the planner's own hard-floor rule forbids (an unmet goal with
+		// an empty frontier must produce at least one intent). Waiting for the next
+		// heartbeat would idle the task for a whole interval — 600s by default, which
+		// can exceed the remaining deadline outright (observed 2026-11-23: task #6 sat
+		// idle from 18:18 to its 18:26 deadline, and task #8 from 19:04 onwards, after
+		// the evidence it needed was already recorded). Re-prompt immediately instead;
+		// the stall counter still bounds this to plannerStallLimit consecutive
+		// attempts before the settle sequence runs.
+		log.Printf("[planner] task %s idle round %d/%d (goal unmet, nothing in flight, goal state unchanged): re-prompting immediately instead of waiting for the heartbeat", t.ID, n, plannerStallLimit)
+		t.Notify()
+		return
+	}
+	e.stallReset(t.ID)
+	log.Printf("[planner] task %s stalled %d rounds (goal unmet, frontier drained, no goal-state change); forcing the settle sequence", t.ID, n)
+	e.emitActivity(t, db.Activity{Worker: "system", Kind: "text",
+		Summary: fmt.Sprintf("Planner stall: %d consecutive planning rounds with the goal unmet, no open or running intents and no goal-state change; forcing wrap-up (one final goal judgment, then a terminal state)", n)})
+	// Detached: settleTask drains this task's in-flight operations first, and this
+	// caller still holds one until runRound returns.
+	go e.settleTask(ctx, t, false)
+}
+
 func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 	interval := plannerHeartbeatInterval(t)
 	// Arming the heartbeat timer at loop entry = counting from the task start: even a
@@ -1020,8 +1159,42 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 		switch {
 		case err != nil && ectx.Err() == nil:
 			log.Printf("[planner] task %s planning error: %v", t.ID, err)
+			e.stallReset(t.ID) // an errored round is not evidence of a planner no-op
+			// Completion is recorded on the graph by prove_goal/goal_met, so a round that
+			// dies after proving the last goal (upstream 5xx on the follow-up call) must
+			// not lose it: settling used to be read off the round's return value alone,
+			// which left a fully-proven task "running" until its deadline turned it into a
+			// bogus timeout. Trust the graph here.
+			if allMet, n := e.allGoalsMet(t); allMet {
+				log.Printf("[planner] task %s all %d goals are already met; settling done despite the round error", t.ID, n)
+				if err := e.m.SetTaskStatus(t.ID, "done"); err != nil {
+					log.Printf("[planner] task %s failed to persist completion: %v", t.ID, err)
+				} else {
+					e.cancelExec(t.ID, agent.AbortGoalMet)
+				}
+				return
+			}
+			// Goals still open (PD21). Nothing else wakes the planner before the
+			// heartbeat, whose floor is 600s — often past the deadline — so a single
+			// upstream hiccup (empty stream, 5xx, timeout) used to park the task in
+			// status=running until it timed out, even with the evidence already
+			// recorded. Re-queue the round with backoff instead; a new round re-reads
+			// the graph and can prove a goal the failed round never got to judge.
+			if n := e.planErrTick(t.ID); n <= plannerErrorRetryLimit {
+				delay := plannerErrorBackoff(n)
+				log.Printf("[planner] task %s re-queueing the round in %s (error retry %d/%d)", t.ID, delay, n, plannerErrorRetryLimit)
+				time.AfterFunc(delay, func() {
+					// A paused, deleted or settled task ignores the wake-up at the top of
+					// runRound; Notify is never a no-op hazard for a live task.
+					t.Notify()
+				})
+			} else {
+				log.Printf("[planner] task %s errored %d planning rounds in a row; leaving it to the heartbeat", t.ID, n)
+			}
 		case met:
 			log.Printf("[planner] task %s judged all goals met: %s", t.ID, reason)
+			e.stallReset(t.ID)
+			e.planErrReset(t.ID)
 			// All goals met → persist the task state as done (the frontend DTO shows this terminal state first).
 			if err := e.m.SetTaskStatus(t.ID, "done"); err != nil {
 				log.Printf("[planner] task %s failed to persist completion: %v", t.ID, err)
@@ -1032,6 +1205,8 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 			e.cancelExec(t.ID, agent.AbortGoalMet)
 		default:
 			log.Printf("[planner] task %s planning finished", t.ID)
+			e.planErrReset(t.ID)
+			e.trackPlannerProgress(ctx, t)
 		}
 		// Record the post-round open-goal fingerprint for quiet-mode (#79):
 		// goals opened or closed by this round change it, so a later edge can
@@ -1229,6 +1404,10 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 	// Run budget (off by default): meter this run's calls; its effective budget is
 	// min(intent budget, task remaining above the wrap-up reserve).
 	workCtx, meter := e.budgetIntent(workCtx, t.ID)
+	// Run outcome: lets the worker report what the terminal reason cannot (today:
+	// "the run ended on a thinking-only turn"). Read right after Execute below.
+	outcome := &agent.RunOutcome{}
+	workCtx = agent.WithRunOutcome(workCtx, outcome)
 	// nudges deliberately sits outside the model_error rerun loop: the idle-turn rerun
 	// cap is a per-intent total, and one rerun round must not reset it back to zero.
 	hooks := steerHooks{
@@ -1380,6 +1559,14 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 	switch {
 	case err != nil:
 		state = "blocked"
+	case outcome.EmptyFinalTurn && wrote.Total() == 0:
+		// The model thought and stopped without replying or acting, and the run wrote
+		// nothing back. Recording that as done is worse than a wasted run: the planner
+		// reads "done" as "this direction is covered" and never schedules it again, so
+		// the task spins until the deadline (PD12). Report it as exhausted — tried, but
+		// nothing came of it — and let the planner decide whether to retry the angle.
+		state = "exhausted"
+		log.Printf("[worker %s] intent %d ended on an empty turn (thinking only: no body text, no tool calls, nothing written back), marking exhausted so the planner does not treat this direction as covered", name, intent.ID)
 	case reason == harness.ReasonMaxTurns:
 		state = "exhausted"
 		log.Printf("[worker %s] intent %d hit the turn cap (exhausted), wrote back %s", name, intent.ID, wrote)

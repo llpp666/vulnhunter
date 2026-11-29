@@ -22,25 +22,25 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/Autumn-27/artex/agent"
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/egress"
-	"github.com/Autumn-27/artex/intercept"
-	"github.com/Autumn-27/artex/llmpool"
-	"github.com/Autumn-27/artex/llmrec"
-	"github.com/Autumn-27/artex/report"
-	"github.com/Autumn-27/artex/traffic"
+	"vulnhunter/engine/agent"
+	"vulnhunter/engine/db"
+	"vulnhunter/engine/egress"
+	"vulnhunter/engine/intercept"
+	"vulnhunter/engine/llmpool"
+	"vulnhunter/engine/llmrec"
+	"vulnhunter/engine/report"
+	"vulnhunter/engine/traffic"
 	"github.com/Autumn-27/norma/llm"
 	actool "github.com/Autumn-27/norma/tool"
 	"github.com/Autumn-27/norma/transcript"
 )
 
-// BuildVersion is the backend application version, injected from cmd/artex at
+// BuildVersion is the backend application version, injected from cmd/vulnhunter at
 // startup (which in turn gets it from -ldflags "-X main.version=<tag>").
 // Defaults to "dev" for local builds. Exposed to the frontend via GET /api/health.
 var BuildVersion = "dev"
 
-// Server exposes the ARTEX backend over a JSON HTTP API for the shadcn/ui
+// Server exposes the VulnHunter backend over a JSON HTTP API for the shadcn/ui
 // frontend.
 type Server struct {
 	m      *Manager
@@ -50,7 +50,7 @@ type Server struct {
 	skillDir string // root directory for skill subdirectories
 	jwtKey   []byte // HS256 signing key loaded from / generated into keyDir/jwt.key
 
-	scrubSecrets bool // drop ARTEX_PG_DSN and the API keys from the environment once read (binary only)
+	scrubSecrets bool // drop VH_PG_DSN and the API keys from the environment once read (binary only)
 
 	setupMu    sync.Mutex
 	setupToken string // one-time token POST /api/auth/init requires; empty when none is active
@@ -67,7 +67,7 @@ type Server struct {
 
 	loginLimit     *loginLimiter  // per-IP attempt limit on POST /api/auth/login
 	pwdLimit       *loginLimiter  // attempt limit on POST /api/auth/change-password (IP + session token)
-	trustedProxies []netip.Prefix // ARTEX_TRUSTED_PROXIES; see clientIP
+	trustedProxies []netip.Prefix // VH_TRUSTED_PROXIES; see clientIP
 
 	// concMu serializes concurrency-cap decisions (admission + reconcile) so a
 	// scheduler tick and an HTTP settings change / task creation can't both count
@@ -1061,8 +1061,8 @@ func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"ok": true})
 		return
 	}
-	out := map[string]any{"ok": true, "service": "artex", "version": BuildVersion}
-	// Opt-in only (ARTEX_UPDATE_CHECK); off, this returns "" without any request.
+	out := map[string]any{"ok": true, "service": "vulnhunter", "version": BuildVersion}
+	// Opt-in only (VH_UPDATE_CHECK); off, this returns "" without any request.
 	if latest := updates.newerVersion(r.Context(), time.Now(), BuildVersion); latest != "" {
 		out["latest_version"] = latest
 	}
@@ -1684,7 +1684,7 @@ type createTaskReq struct {
 	PlanHeartbeatSeconds int      `json:"plan_heartbeat_seconds"`      // planner heartbeat interval (seconds); 0/omitted = default 600 (10min); floor = default = 600, lower values are raised to 600
 	PlanQuietMode        *bool    `json:"plan_quiet_mode,omitempty"`   // planner quiet-mode switch (#86); omitted = default on; false = edge rounds always plan
 	TargetGate           *bool    `json:"target_gate,omitempty"`       // approval gate for asset targets, opt-in; omitted/null = off
-	SeedFirstIntent      *bool    `json:"seed_first_intent,omitempty"` // issue one seed intent at creation (content = description + goal) so a worker can start right away without waiting for the first planner round; omitted/null = default off, the standard plan-then-execute flow. Pass true explicitly to enable (for CTF tasks often solved in one work, this skips the pre-start planner round).
+	SeedFirstIntent      *bool    `json:"seed_first_intent,omitempty"` // issue one seed intent at creation (content = description + goal) so a worker can start right away without waiting for the first planner round; omitted/null = seed automatically when timeout_seconds is set and ≤ 1800s (bootstrap would otherwise eat the whole deadline), and stay off for longer or unbounded tasks (the standard plan-then-execute flow). Pass true/false explicitly to override.
 	CoverageEnabled      *bool    `json:"coverage_enabled,omitempty"`  // asset coverage feature; omitted/null = default on (true). false = disables coverage calculation/display/auto-accumulated scope + hides add_task_scope/list_untested_assets. company links are unaffected.
 	// InterceptRules: task-level asset interception/allow rules (entered at creation, stored in task_intercept_rules, never the global table).
 	InterceptRules []taskInterceptRuleReq `json:"intercept_rules,omitempty"`
@@ -1791,9 +1791,31 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 	}
 	// Shared post-create flow (seed + seed intent + background goal decomposition + engine.Run), reusing the same launchTask as spawn_task.
 	// launchTask is async internally and never blocks the UI — goal decomposition visibly proceeds in the background.
-	s.launchTask(t, req.Description+" "+req.Goal, req.SeedFirstIntent != nil && *req.SeedFirstIntent)
+	//
+	// Seed-intent default: the caller's explicit choice wins; otherwise a task whose whole
+	// budget is below bootstrapSeedThresholdSeconds gets one, because otherwise the task is
+	// dead on arrival — goal decomposition plus the first planning round runs before any
+	// worker exists, and measured on 2026-11-23 that bootstrap alone took 7m33s (task #6,
+	// 160k tokens). A 900s task spent its entire deadline in it and had to be rescued by the
+	// timeout settle. Long tasks keep the standard plan-then-execute flow: they can afford
+	// the pre-start round, and planning first is what makes their first intents good.
+	seedFirst := false
+	if req.SeedFirstIntent != nil {
+		seedFirst = *req.SeedFirstIntent
+	} else if req.TimeoutSeconds > 0 && req.TimeoutSeconds <= bootstrapSeedThresholdSeconds {
+		seedFirst = true
+		log.Printf("[task] created task #%s with a %ds deadline (< %ds bootstrap budget): seeding the first intent so a worker starts without waiting for the pre-start planning round",
+			t.ID, req.TimeoutSeconds, bootstrapSeedThresholdSeconds)
+	}
+	s.launchTask(t, req.Description+" "+req.Goal, seedFirst)
 	writeJSON(w, 201, taskDTO(t, s.resolvedTaskStatus(t)))
 }
+
+// bootstrapSeedThresholdSeconds is the deadline below which createTask seeds a first
+// intent on its own. It is the boundary where "wait for the first planning round" stops
+// being a quality choice and becomes a guaranteed timeout: bootstrap is goal
+// decomposition + one planning round, measured at 2–8 minutes depending on the model.
+const bootstrapSeedThresholdSeconds = 1800
 
 func (s *Server) validateTaskProfileIDs(ids []int64) error {
 	seen := map[int64]bool{}
@@ -1868,6 +1890,9 @@ var (
 
 // parseTarget extracts a target (scheme, host, port) from free text, supporting
 // full URLs, IP[:port] and domain[:port]. ok=false when nothing parseable.
+// Domain-shaped file names (batch-1.jsonl, references/grade-tree.md) are skipped
+// (PD2): they are the task's input material, not a site to dispatch workers at;
+// the first non-file token wins.
 func parseTarget(text string) (scheme, host string, port int, ok bool) {
 	text = strings.TrimSpace(text)
 	if m := reURL.FindString(text); m != "" {
@@ -1883,12 +1908,22 @@ func parseTarget(text string) (scheme, host string, port int, ok bool) {
 		port = portOr(m[2], 80)
 		return schemeForPort(port), host, port, true
 	}
-	if m := reDomain.FindStringSubmatch(text); m != nil {
-		host = strings.ToLower(m[1])
-		if m[2] == "" {
+	for _, m := range reDomain.FindAllStringSubmatchIndex(text, -1) {
+		if len(m) < 4 || m[2] < 0 {
+			continue
+		}
+		if domainMatchIsFileToken(text, m[2], m[3]) {
+			continue // a file name/path component, not a host (PD2)
+		}
+		host = strings.ToLower(text[m[2]:m[3]])
+		portStr := ""
+		if len(m) >= 6 && m[4] >= 0 && m[5] >= 0 {
+			portStr = text[m[4]:m[5]]
+		}
+		if portStr == "" {
 			return "https", host, 443, true
 		}
-		port = portOr(m[2], 443)
+		port = portOr(portStr, 443)
 		return schemeForPort(port), host, port, true
 	}
 	return "", "", 0, false
@@ -2414,7 +2449,7 @@ func (s *Server) findingsExport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	stage, err := os.MkdirTemp("", "artex-finding-export-")
+	stage, err := os.MkdirTemp("", "vulnhunter-finding-export-")
 	if err != nil {
 		writeErr(w, 500, err.Error())
 		return
@@ -3834,7 +3869,7 @@ func (s *Server) settingsPayload() map[string]any {
 		// Render limits of IM messages; 0 = no truncation.
 		"notify_summary_max_runes": limits.SummaryRunes,
 		"notify_assets_max_shown":  limits.AssetsShown,
-		// Effective target noise profile (off by default): the stored setting, else ARTEX_NOISE_PROFILE.
+		// Effective target noise profile (off by default): the stored setting, else VH_NOISE_PROFILE.
 		"noise_profile": egress.CurrentProfile().Name,
 	}
 }

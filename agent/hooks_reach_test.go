@@ -10,9 +10,9 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/guard"
-	"github.com/Autumn-27/artex/intercept"
+	"vulnhunter/engine/db"
+	"vulnhunter/engine/guard"
+	"vulnhunter/engine/intercept"
 	"github.com/Autumn-27/norma/llm"
 )
 

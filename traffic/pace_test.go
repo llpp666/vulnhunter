@@ -3,6 +3,7 @@ package traffic
 import (
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/base64"
 	"io"
 	"net"
 	"net/http"
@@ -14,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Autumn-27/artex/egress"
+	"vulnhunter/engine/egress"
 	mproxy "github.com/lqqyt2423/go-mitmproxy/proxy"
 )
 
@@ -250,7 +251,11 @@ func TestSinkStripsAndMarks(t *testing.T) {
 	}
 	conn := &mproxy.ClientConn{}
 	conn.Id[0] = 1
-	f = flow(http.MethodConnect, "Basic YXJ0ZXgtcGFjZTphcnRleC1wYWNl", conn) // artex-pace:artex-pace
+	// Built from egress.PaceUser rather than pasted: the literal used to be a
+	// hardcoded base64 of the pre-rename marker ("artex-pace"), so the CONNECT
+	// assertion silently stopped covering anything once the marker changed.
+	marker := "Basic " + base64.StdEncoding.EncodeToString([]byte(egress.PaceUser+":"+egress.PaceUser))
+	f = flow(http.MethodConnect, marker, conn)
 	s.Requestheaders(f)
 	if f.Request.Header.Get("Proxy-Authorization") != "" || markedCount(s) != 1 {
 		t.Fatalf("marker on CONNECT: header %q, marks %d", f.Request.Header.Get("Proxy-Authorization"), markedCount(s))

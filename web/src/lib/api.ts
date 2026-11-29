@@ -116,7 +116,7 @@ const MAX_CHAT_UPLOAD_BYTES = 512 * 1024 * 1024;
 
 function getToken(): string | null {
   if (typeof window === "undefined") return null;
-  return localStorage.getItem("artex_token");
+  return localStorage.getItem("vulnhunter_token");
 }
 
 // ApiError is what http() throws for a non-2xx response: the message is the
@@ -144,8 +144,8 @@ export async function http<T>(path: string, init?: RequestInit): Promise<T> {
   });
   if (r.status === 401) {
     if (typeof window !== "undefined") {
-      localStorage.removeItem("artex_token");
-      document.cookie = "artex_token=; path=/; max-age=0";
+      localStorage.removeItem("vulnhunter_token");
+      document.cookie = "vulnhunter_token=; path=/; max-age=0";
       window.location.href = "/login";
     }
     throw new Error("Unauthorized");
@@ -182,12 +182,12 @@ export async function http<T>(path: string, init?: RequestInit): Promise<T> {
 // to the Go backend on :8787, whose CORS is open.
 //
 // Override either default with NEXT_PUBLIC_SSE_BASE (set it to "" to force same-origin).
-// A same-origin stream sends the artex_token cookie. The query token is added only
+// A same-origin stream sends the vulnhunter_token cookie. The query token is added only
 // when base is non-empty, which is the dev connection to :8787: that origin cannot
 // send the cookie.
 // mockReport returns a canned Markdown report for the demo.
 function mockReport(_task?: string): string {
-  return `# ARTEX Penetration Test Report — Acme Corp
+  return `# VulnHunter Penetration Test Report — Acme Corp
 
 ## Overview
 - Scope: acme.com (incl. www / admin / api / shop / vpn subdomains)
@@ -691,8 +691,8 @@ export const api = {
       { headers: token ? { Authorization: `Bearer ${token}` } : {} },
     );
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ error: "Download failed" }));
-      throw new Error(error.error ?? "Download failed");
+      const error = await response.json().catch(() => ({ error: "下载失败" }));
+      throw new Error(error.error ?? "下载失败");
     }
     const blob = await response.blob();
     const url = URL.createObjectURL(blob);
@@ -865,7 +865,7 @@ export const api = {
   // Raw bytes of one stored blob (a full message payload or an oversized body).
   // The JSON-only `get` cannot carry binary, hence the direct fetch.
   trafficBlob: async (hash: string) => {
-    if (MOCK) throw new Error("Blob download is not available in mock mode");
+    if (MOCK) throw new Error("模拟模式下不支持下载二进制");
     const token = getToken();
     const r = await fetch(`/api/traffic/blob?hash=${encodeURIComponent(hash)}`, {
       headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
@@ -876,7 +876,7 @@ export const api = {
   // Re-sends an edited request through the proxy. Errors carry the HTTP status
   // (ApiError): 413 body too large, 502 proxy/upstream, 503 capture off, 504 timeout.
   trafficReplay: async (req: TrafficReplayRequest) => {
-    if (MOCK) throw new Error("Replay is not available in mock mode");
+    if (MOCK) throw new Error("模拟模式下不支持重放");
     return post<TrafficReplayResult>(`/traffic/replay`, req);
   },
   trafficHosts: () => get<{ hosts: TrafficHost[] }>(`/traffic/hosts`),
@@ -962,7 +962,7 @@ export const api = {
   chatUpload: async (scope: "task" | "session" | "staging", id: string, files: File[]) => {
     const totalSize = files.reduce((total, file) => total + file.size, 0);
     if (totalSize > MAX_CHAT_UPLOAD_BYTES) {
-      throw new Error("Files exceed the 512 MiB upload limit (combined size).");
+      throw new Error("文件总大小超过 512 MiB 上传上限");
     }
     if (MOCK)
       return {
@@ -1061,7 +1061,7 @@ export const api = {
     session_header_key?: string; // non-empty = send this HTTP header on every request, value = the current session id; "" = not sent
     user_agent?: string; // non-empty = override the User-Agent header on every request; "" = keep the default UA
     retry?: LLMRetryOverride; // this profile's retry override; all zeros = follow the global retry policy
-  }) => post<{ id: number }>("/llm/profiles", p),
+  }) => post<{ id: number; api_key_kept?: boolean }>("/llm/profiles", p),
   deleteLLMProfile: (id: string) => del<{ deleted: number }>(`/llm/profiles/${id}`),
   activateLLMProfile: (id: string) => post<{ ok: boolean }>("/llm/profiles/active", { id: Number(id) }),
   // The pool chain's actual order + each profile's breaker state.

@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Autumn-27/artex/agent"
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/intercept"
+	"vulnhunter/engine/agent"
+	"vulnhunter/engine/db"
+	"vulnhunter/engine/intercept"
 	actool "github.com/Autumn-27/norma/tool"
 )
 
@@ -107,6 +107,10 @@ func goalTargets(goal string) []intercept.Target {
 		end = m[0]
 		for end < len(goal) && isHostByte(goal[end]) {
 			end++
+		}
+		if domainMatchIsFileToken(goal, start, end) {
+			end = m[1] // a file name/path component, not a host (PD2)
+			continue
 		}
 		if h := strings.ToLower(strings.Trim(goal[start:end], ".-")); h != "" {
 			out = append(out, intercept.Target{Kind: intercept.TargetDomain, Host: h})

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/intercept"
+	"vulnhunter/engine/db"
+	"vulnhunter/engine/intercept"
 	"github.com/Autumn-27/norma/agentcore"
 	"github.com/Autumn-27/norma/harness"
 	"github.com/Autumn-27/norma/llm"
@@ -484,9 +484,23 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 	if origin, _ := ts.OriginFactID(); origin > 0 {
 		tsx.SetOwnerNode(origin) // planner-side anchors default to the task root (origin fact)
 	}
-	// Domain tools + the basic default tool set (Read/Write/Edit/MultiEdit/LS/Glob/Grep/Bash).
+	// Domain tools + the default tool set MINUS every execution tool. The planner is a
+	// planner, not an executor: it has no shell, so every observation about the target
+	// must come from a worker intent.
+	//
+	// Why (regression, 2026-11-23 task #6): with Bash the planner would "just quickly"
+	// run the probe itself, get the output, and then discover it had no write path for
+	// it — the planner lane has no record_fact (facts are the worker's), and the graph
+	// therefore never showed the observation it was waiting for. It then polled
+	// list_facts for 5 minutes waiting for a fact that could never appear, burned
+	// ~160k tokens, and only the task-timeout settle got it out. The prompt already
+	// forbade "doing the work in a plan"; removing the tool turns that rule from advice
+	// into an invariant. It also closes a discipline hole for the pentest product: the
+	// eight gates live in the worker prompt, so a planner-side curl skips them.
+	//
 	// When the asset-coverage feature is off, drop add_task_scope/list_untested_assets (not in the prompt).
-	base := append(tsx.DropCoverageTools(tsx.PlannerTools()), actool.DefaultTools()...)
+	base := append(tsx.DropCoverageTools(tsx.PlannerTools()),
+		defaultToolsExcept("Bash", "MultiEdit", "Glob", "Grep")...)
 	ctx = WithRunInfo(ctx, RunInfo{TaskID: taskID, ExplorationID: explorationID(ts)})
 	tools, def, cleanup := AugmentTools(WithToolQuery(ctx, plannerToolQuery(goal, triggers)), "planner", base)
 	defer cleanup()
@@ -569,7 +583,7 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 		NonStreaming: p.nonStreaming(), // when this profile selects non-streaming, use Provider.Complete
 		MaxTokens:    p.maxTokens(),    // 0 = send no cap; the server default decides
 
-		// On by default; ARTEX_UNTRUSTED_BOUNDARY=0 opts out: nonce-frame tool output as untrusted data.
+		// On by default; VH_UNTRUSTED_BOUNDARY=0 opts out: nonce-frame tool output as untrusted data.
 		UntrustedOutputBoundary: untrustedBoundaryEnabled(),
 	}
 	if hooks != nil { // typed-nil guard: only set when concrete (avoids harness panic)

@@ -4,10 +4,13 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"os"
+	"os/exec"
+	"strings"
 	"time"
 
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/mcphttp"
+	"vulnhunter/engine/db"
+	"vulnhunter/engine/mcphttp"
 	"github.com/Autumn-27/norma/mcp"
 	actool "github.com/Autumn-27/norma/tool"
 )
@@ -20,12 +23,34 @@ type mcpClient interface {
 	Close() error
 }
 
+// checkStdioCommand verifies the executable exists before spawning it.
+//
+// Without this, a stale path (the 2026-11-23 migration moved %USERPROFILE%\.workbuddy
+// to D:\WorkBuddyData\.workbuddy and every MCP row silently became dead) surfaces as
+// "mcp: connection closed" from the child's EOF, which reads like a protocol fault.
+// The real cause is a missing file, so say that.
+func checkStdioCommand(cmd string) error {
+	if strings.ContainsAny(cmd, `:\/`) {
+		if _, err := os.Stat(cmd); err != nil {
+			return fmt.Errorf("stdio command not found: %s (the file may have been moved; fix the MCP path in settings)", cmd)
+		}
+		return nil
+	}
+	if _, err := exec.LookPath(cmd); err != nil {
+		return fmt.Errorf("stdio command %q is not on PATH", cmd)
+	}
+	return nil
+}
+
 // connectMCP dials one MCP server per its transport. Callers must Close the client.
 func connectMCP(ctx context.Context, m *db.MCPServer) (mcpClient, error) {
 	switch m.Transport {
 	case "stdio":
 		if m.Command == "" {
 			return nil, fmt.Errorf("stdio transport is missing a command")
+		}
+		if err := checkStdioCommand(m.Command); err != nil {
+			return nil, fmt.Errorf("%s: %w", m.Name, err)
 		}
 		return mcp.NewStdioClient(ctx, m.Name, m.Command, jsonStrMap(m.Env), jsonStrSlice(m.Args)...)
 	case "http":

@@ -46,3 +46,43 @@ func TestDeleteEndpointPathPattern(t *testing.T) {
 		}
 	}
 }
+
+// The v4 rule is the hard side of the src-6k "never end the operator session"
+// red line. Same JSON subject as the v3 test.
+func TestSessionEndPathPattern(t *testing.T) {
+	re := regexp.MustCompile(sessionEndPathPattern)
+
+	hit := []string{
+		`{"command":"curl -s -b 'session=abc' https://t.com/logout"}`,
+		`{"command":"curl -X POST https://t.com/api/logout -d x=1"}`,
+		`{"command":"curl 'https://t.com/account/signout?next=/'"}`,
+		`{"command":"curl 'https://t.com/account/sign-out'"}`,
+		`{"command":"curl 'https://t.com/logoff'"}`,
+		`{"command":"curl -X POST 'https://t.com/oauth/revoke' -d token=abc"}`,
+		`{"command":"curl -X POST 'https://t.com/api/token/revokeToken?t=abc'"}`,
+		`{"command":"curl -X POST 'https://t.com/api/session/invalidate'"}`,
+		`{"url":"https://t.com/logout","method":"POST"}`, // browser/http tool form
+		`{"command":"curl 'https://t.com/logout.json'"}`,
+	}
+	for _, s := range hit {
+		if !re.MatchString(s) {
+			t.Errorf("should have hit but was allowed: %s", s)
+		}
+	}
+
+	// A static asset, a reminder page, a policy path and plain text that merely
+	// mentions the verb are not session-ending calls.
+	miss := []string{
+		`{"command":"curl 'https://t.com/static/logout.js'"}`,
+		`{"command":"curl 'https://t.com/signout-reminder'"}`,
+		`{"command":"curl 'https://t.com/revoke-policy'"}`,
+		`{"command":"grep -rn logout ./js/"}`,
+		`{"command":"curl 'https://t.com/docs#logout'"}`,
+		`{"command":"nmap -p443 10.0.0.1"}`,
+	}
+	for _, s := range miss {
+		if re.MatchString(s) {
+			t.Errorf("false interception: %s", s)
+		}
+	}
+}

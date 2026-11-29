@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/Autumn-27/artex/agent"
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/llmpool"
+	"vulnhunter/engine/agent"
+	"vulnhunter/engine/db"
+	"vulnhunter/engine/llmpool"
 	"github.com/Autumn-27/norma/llm"
 )
 
@@ -36,7 +36,14 @@ func TestTaskLLMRecordsHealthOnSuccess(t *testing.T) {
 			if st := reg.Get(7); st.Fails != 1 {
 				t.Fatalf("seed state=%+v, want one failure", st)
 			}
-			runLogicalCall(ctx, stream, "health-success", healthHooks(reg, &scriptedLLMProvider{}, 7))
+			// A real success carries at least one content event: since pd20 a stream
+			// with no model output at all is an error (emptyStreamGuard), so the old
+			// "no events" placeholder would no longer model a successful call.
+			provider := &scriptedLLMProvider{events: []llm.StreamEvent{
+				{Type: llm.SETextDelta, Text: "ok"},
+				{Type: llm.SEMessageStop},
+			}}
+			runLogicalCall(ctx, stream, "health-success", healthHooks(reg, provider, 7))
 			if st := reg.Get(7); st.Fails != 0 || st.Trips != 0 {
 				t.Fatalf("state=%+v after success, want clean", st)
 			}

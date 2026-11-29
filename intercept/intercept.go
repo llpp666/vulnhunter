@@ -23,7 +23,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Autumn-27/artex/db"
+	"vulnhunter/engine/db"
 )
 
 // ctxKey is the unexported context key type to avoid collisions.
@@ -205,6 +205,11 @@ type Interceptor struct {
 	mu           sync.RWMutex
 	cached       []compiledRule  // sorted by priority DESC; nil means not loaded yet
 	enabledTools map[string]bool // nil means not loaded yet
+	// enabledPrefixes holds wildcard entries from intercept_enabled_tools with
+	// the trailing "*" stripped ("mcp__browser__*" -> "mcp__browser__"). MCP tool
+	// names are generated per discovered server, so listing them one by one goes
+	// stale the moment a server adds or drops a tool.
+	enabledPrefixes []string
 	pending      *pendingManager
 	reviewer     Reviewer  // nil = freeform LLM fallback judge not wired
 	completer    Completer // nil = closed-question judge not wired
@@ -305,10 +310,16 @@ func (i *Interceptor) loadLocked() error {
 			i.enabledTools = map[string]bool{}
 		} else {
 			m := make(map[string]bool, len(names))
+			var prefixes []string
 			for _, n := range names {
+				if strings.HasSuffix(n, "*") {
+					prefixes = append(prefixes, strings.TrimSuffix(n, "*"))
+					continue
+				}
 				m[n] = true
 			}
 			i.enabledTools = m
+			i.enabledPrefixes = prefixes
 		}
 	}
 	return nil
@@ -341,8 +352,9 @@ func (i *Interceptor) IsToolEnabled(name string) bool {
 	i.mu.RLock()
 	if i.enabledTools != nil {
 		v := i.enabledTools[name]
+		prefixes := i.enabledPrefixes
 		i.mu.RUnlock()
-		return v
+		return v || matchAnyPrefix(prefixes, name)
 	}
 	i.mu.RUnlock()
 
@@ -351,7 +363,18 @@ func (i *Interceptor) IsToolEnabled(name string) bool {
 	if i.enabledTools == nil {
 		_ = i.loadLocked()
 	}
-	return i.enabledTools[name]
+	return i.enabledTools[name] || matchAnyPrefix(i.enabledPrefixes, name)
+}
+
+// matchAnyPrefix reports whether name starts with one of the wildcard prefixes
+// recorded from intercept_enabled_tools (trailing "*" already stripped).
+func matchAnyPrefix(prefixes []string, name string) bool {
+	for _, p := range prefixes {
+		if p != "" && strings.HasPrefix(name, p) {
+			return true
+		}
+	}
+	return false
 }
 
 // GetEnabledTools returns the ordered list of tool names that are currently

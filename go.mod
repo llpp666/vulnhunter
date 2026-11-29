@@ -1,4 +1,4 @@
-module github.com/Autumn-27/artex
+module vulnhunter/engine
 
 go 1.26.10
 

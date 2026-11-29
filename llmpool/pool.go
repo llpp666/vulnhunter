@@ -226,8 +226,11 @@ func statusOf(err error) int {
 //
 // Never fails over on context cancellation — that's the user stopping a task or a
 // task-level timeout, and burning a backup key on it would both waste credit and
-// pollute the run's termination diagnosis. Never on 400 either: a malformed or
-// over-long request fails identically everywhere.
+// pollute the run's termination diagnosis. A plain 400 does not fail over either:
+// a malformed or over-long request fails identically everywhere. The one 400 that
+// does is the upstream's CONTENT rejection ("当前对话包含违规请求，请新开对话后重试"):
+// that verdict is attached to the account/conversation behind one key, so another
+// profile genuinely can serve the same body — see isContentReject.
 func shouldFailover(ctx context.Context, err error) bool {
 	if err == nil {
 		return false
@@ -239,11 +242,52 @@ func shouldFailover(ctx context.Context, err error) bool {
 	case code == 0:
 		return true // no status → transport-level failure (reset / DNS / timeout)
 	case code == 400:
-		return false // bad or over-long request: identical everywhere
+		return isContentReject(err)
 	case code == 401, code == 402, code == 403, code == 404, code == 408, code == 429:
 		return true
 	case code >= 500:
 		return true
+	}
+	return false
+}
+
+// contentRejectMarkers are the phrases the upstream relay uses when it refuses a
+// body on content grounds rather than for a bad parameter. They are deliberately
+// specific: a generic "invalid_request_error" or a JSON-shape complaint must stay
+// on the no-failover path, because re-sending that body to a second key would only
+// spend credit on the same deterministic failure.
+var contentRejectMarkers = []string{
+	"违规请求",       // 当前对话包含违规请求，请新开对话后重试
+	"违规内容",       // 生成内容包含违规内容
+	"内容违规",
+	"不符合服务使用规范", // 请求内容不符合服务使用规范，已拒绝处理
+	"服务使用规范",
+	"使用规范",       // shorter form used by some relays
+	"内容审计",       // 内容审计命中风险规则
+	"内容审核",       // 内容审核未通过
+	"审核未通过",
+	"已拒绝处理",      // trailing clause of the 400 body above
+	"content_filter",
+	"content policy",
+	"content_policy",
+	"usage policy",
+	"flagged",
+	"risk rule",  // English rendering used by some relays
+	"moderation", // ditto
+}
+
+// isContentReject reports whether err carries an upstream content rejection. The
+// provider embeds the response body in the error text (openai: status 400: {...}),
+// so matching the body is enough and needs no provider-specific error type.
+func isContentReject(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := strings.ToLower(err.Error())
+	for _, m := range contentRejectMarkers {
+		if strings.Contains(msg, strings.ToLower(m)) {
+			return true
+		}
 	}
 	return false
 }

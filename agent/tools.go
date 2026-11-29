@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
-	"github.com/Autumn-27/artex/db"
+	"vulnhunter/engine/db"
 	acperm "github.com/Autumn-27/norma/permission"
 	actool "github.com/Autumn-27/norma/tool"
 )
@@ -365,7 +367,8 @@ func obj(props map[string]any, required ...string) map[string]any {
 	}
 	return m
 }
-func str(desc string) map[string]any { return map[string]any{"type": "string", "description": desc} }
+func str(desc string) map[string]any   { return map[string]any{"type": "string", "description": desc} }
+func boolp(desc string) map[string]any { return map[string]any{"type": "boolean", "description": desc} }
 func intp(desc string) map[string]any {
 	return map[string]any{"type": "integer", "description": desc}
 }
@@ -1306,17 +1309,19 @@ func (t *ToolSet) listGoals() actool.CoreTool {
 }
 
 func (t *ToolSet) proveGoal() actool.CoreTool {
-	return t.writeExpTool("prove_goal", "Call when you judge that a finding/fact proves a goal met: links the evidence node to the goal node and marks the goal met. A fact counts as evidence only when its confidence is observed and its source is not target_response; any other fact is refused and the goal stays open.",
+	return t.writeExpTool("prove_goal", "Call when you judge that a finding/fact proves a goal met: links the evidence node to the goal node and marks the goal met. A fact counts as evidence only when its confidence is observed and its source is not target_response; any other fact is refused and the goal stays open. **One exception**: when the goal's deliverable IS a judgment rather than a seen-directly observation — an offline judging/analysis task whose own instructions mandate confidence=inferred, e.g. \"record the verdicts as one inferred fact\" — pass allow_inferred=true and explain why in reason; an inferred fact is then accepted. Never use allow_inferred to close a vulnerability goal on a guess.",
 		obj(map[string]any{
-			"goal_id":     idp("goal node id"),
-			"evidence_id": idp("id of the finding/fact node that proves it"),
-			"reason":      str("why this evidence satisfies the goal"),
+			"goal_id":        idp("goal node id"),
+			"evidence_id":    idp("id of the finding/fact node that proves it"),
+			"reason":         str("why this evidence satisfies the goal"),
+			"allow_inferred": boolp("true only when the goal's deliverable is itself an inference (offline judging/analysis tasks whose instructions mandate confidence=inferred); inferred evidence is refused otherwise"),
 		}, "goal_id", "evidence_id"),
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
 			var a struct {
-				GoalID     json.RawMessage `json:"goal_id"`
-				EvidenceID json.RawMessage `json:"evidence_id"`
-				Reason     string          `json:"reason"`
+				GoalID        json.RawMessage `json:"goal_id"`
+				EvidenceID    json.RawMessage `json:"evidence_id"`
+				Reason        string          `json:"reason"`
+				AllowInferred bool            `json:"allow_inferred"`
 			}
 			_ = json.Unmarshal(in, &a)
 			goal, ev := pid(a.GoalID), pid(a.EvidenceID)
@@ -1342,7 +1347,22 @@ func (t *ToolSet) proveGoal() actool.CoreTool {
 					if confidence == "" {
 						confidence = "none"
 					}
-					return actool.Errorf(fmt.Sprintf("prove_goal refused: fact %d has confidence %q, and a fact proves a goal only when its confidence is \"observed\" (seen directly in tool output). Goal %d stays open: prove it with a finding or with an observed fact.", ev, confidence, goal)), nil
+					if !a.AllowInferred {
+						return actool.Errorf(fmt.Sprintf("prove_goal refused: fact %d has confidence %q, and a fact proves a goal only when its confidence is \"observed\" (seen directly in tool output). Goal %d stays open: prove it with a finding or with an observed fact. If this goal's deliverable is itself a judgment (an offline judging/analysis task whose instructions mandate confidence=inferred), retry with allow_inferred=true and say why in reason.", ev, confidence, goal)), nil
+					}
+					if confidence != "inferred" {
+						// The exception exists for judgment deliverables, which are recorded as
+						// "inferred" by contract. An unlabeled or unknown confidence is not that.
+						return actool.Errorf(fmt.Sprintf("prove_goal refused: fact %d has confidence %q; allow_inferred only accepts a fact explicitly marked \"inferred\". Goal %d stays open.", ev, confidence, goal)), nil
+					}
+					reason := a.Reason
+					if utf8.RuneCountInString(reason) > 160 {
+						// Rune-safe clip: a byte slice (reason[:160]) can cut a multi-byte
+						// character in half, and the resulting invalid UTF-8 makes the
+						// server_logs insert fail (SQLSTATE 22021) so the whole line is lost.
+						reason = string([]rune(reason)[:160]) + "…"
+					}
+					log.Printf("[prove_goal] task %d: goal %d proven by inferred fact %d (allow_inferred=true) — %s", t.taskID, goal, ev, reason)
 				}
 				// A fact whose declared source is the target's own response is not
 				// authoritative (#124, F4): the target could have planted it.

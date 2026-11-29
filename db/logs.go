@@ -15,11 +15,14 @@ type DBLog struct {
 }
 
 // InsertLog appends one log line and returns its auto-assigned id.
+// Text/tag are sanitized the same way as every other text column: log lines carry
+// arbitrary tool output and, historically, byte-truncated fragments, and PostgreSQL
+// rejects invalid UTF-8 outright (SQLSTATE 22021) — which silently dropped the line.
 func (d *DB) InsertLog(level, tag, text string) (int64, error) {
 	var id int64
 	err := d.QueryRowContext(context.Background(),
 		"INSERT INTO server_logs(level,tag,text) VALUES($1,$2,$3) RETURNING id",
-		level, tag, text,
+		level, utf8Clean(tag), utf8Clean(text),
 	).Scan(&id)
 	return id, err
 }

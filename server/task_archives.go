@@ -13,9 +13,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Autumn-27/artex/agent"
-	pgdb "github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/traffic"
+	"vulnhunter/engine/agent"
+	pgdb "vulnhunter/engine/db"
+	"vulnhunter/engine/traffic"
 )
 
 const taskArchivePollInterval = 2 * time.Second

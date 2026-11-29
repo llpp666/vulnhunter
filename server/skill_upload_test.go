@@ -241,3 +241,52 @@ func TestSkillNameFromFrontmatterQuoted(t *testing.T) {
 		t.Fatalf("name = %q, want chinese-skill", got)
 	}
 }
+
+// TestWalkSkillFilesUsesSlash pins the separator contract of the skill file tree.
+// Entries must be POSIX-style on every OS: the frontend splits on "/" and treats a
+// trailing "/" as "this is a directory". filepath.Rel returns `scripts\run.py` on
+// Windows, which the tree used to render as a folder literally named `run.py\`.
+func TestWalkSkillFilesUsesSlash(t *testing.T) {
+	root := t.TempDir()
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(os.MkdirAll(filepath.Join(root, "scripts"), 0o755))
+	must(os.MkdirAll(filepath.Join(root, "references", "deep"), 0o755))
+	must(os.WriteFile(filepath.Join(root, "SKILL.md"), []byte("# x"), 0o644))
+	must(os.WriteFile(filepath.Join(root, "scripts", "run.py"), []byte("print(1)"), 0o644))
+	must(os.WriteFile(filepath.Join(root, "references", "deep", "n.md"), []byte("n"), 0o644))
+
+	entries, err := walkSkillFiles(root)
+	must(err)
+
+	want := []string{
+		"SKILL.md",
+		"references/",
+		"references/deep/",
+		"references/deep/n.md",
+		"scripts/",
+		"scripts/run.py",
+	}
+	got := map[string]bool{}
+	for _, e := range entries {
+		if strings.ContainsRune(e, '\\') {
+			t.Errorf("entry %q uses a backslash, want POSIX separators", e)
+		}
+		if strings.HasSuffix(e, "//") || strings.HasSuffix(e, "/\\") {
+			t.Errorf("directory entry %q has a malformed trailing separator", e)
+		}
+		got[e] = true
+	}
+	for _, w := range want {
+		if !got[w] {
+			t.Errorf("missing entry %q; got %v", w, entries)
+		}
+	}
+	if len(entries) != len(want) {
+		t.Errorf("got %d entries, want %d: %v", len(entries), len(want), entries)
+	}
+}

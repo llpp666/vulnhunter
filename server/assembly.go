@@ -8,9 +8,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/Autumn-27/artex/agent"
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/traffic"
+	"vulnhunter/engine/agent"
+	"vulnhunter/engine/db"
+	"vulnhunter/engine/traffic"
 	"github.com/Autumn-27/norma/skill"
 	actool "github.com/Autumn-27/norma/tool"
 )
@@ -49,6 +49,12 @@ func wireAgentAugment(pg *db.DB, skillDir string, hostTools func() ([]actool.Cor
 				for _, s := range allReg.List() {
 					// match by directory name (Base of Dir), not by skill display Name
 					if s.Dir != "" && nameSet[filepath.Base(s.Dir)] {
+						// The listing travels on every request; send the English
+						// rendering instead of the Chinese authored description.
+						// See skilllisting.go for why (the catalog was the only
+						// Chinese prose in an otherwise English body, and the
+						// upstream audit reads it as an exploitation playbook).
+						s.Description = skillListingEN(s.Name, s.Description, s.Dir)
 						reg.Add(s)
 					}
 				}
@@ -317,11 +323,22 @@ func wireTools(pg *db.DB, domainReg map[string]actool.CoreTool) {
 				}
 			}
 		}
-		// interactive shell: gated purely by the agent's interactive_shell flag (like
+		// interactive shell: gated by the agent's interactive_shell flag (like
 		// web_search), NOT by tools-table binding. When on, inject the 5 shell_* tools
 		// and COUPLE the Bash description addendum so it points at shell_open — and never
 		// dangles when off. See docs/interactive-shell-design.md §14.2.
-		if !actool.InteractiveShellDisabled() {
+		//
+		// The shell family is an extension of Bash: shell_open/shell_send are a PTY
+		// around the same execution capability. An agent whose toolset has no Bash must
+		// therefore not receive them either, otherwise the flag alone re-arms execution.
+		// Regression 2026-11-23: the planner row had interactive_shell=true (seeded by
+		// interactive_shell_default_v1), so it got shell_open/shell_send and could run
+		// commands again right after planner.go had dropped Bash/Write/Edit/Glob/Grep
+		// from its lane. The planner's contract is that every observation about the
+		// target arrives through a worker intent (which passes the eight gates in the
+		// worker prompt) and lands in the graph via record_fact; a planner-side shell
+		// bypasses all of that and its output has nowhere to be written.
+		if !actool.InteractiveShellDisabled() && hasToolNamed(out, "Bash") {
 			if a, err := pg.GetAgentByKey(agentKey); err == nil && a != nil && a.InteractiveShell {
 				out = append(out, actool.ShellSessionTools()...)
 				for i, t := range out {
@@ -339,6 +356,18 @@ func wireTools(pg *db.DB, domainReg map[string]actool.CoreTool) {
 func contains(ss []string, v string) bool {
 	for _, s := range ss {
 		if s == v {
+			return true
+		}
+	}
+	return false
+}
+
+// hasToolNamed reports whether the assembled tool set exposes a tool with this
+// name. Used to couple optional tool families to the capability they extend
+// (e.g. the shell_* family is only meaningful next to Bash).
+func hasToolNamed(ts []actool.CoreTool, name string) bool {
+	for _, t := range ts {
+		if t.Name() == name {
 			return true
 		}
 	}

@@ -9,12 +9,12 @@ import { getLocalStorageValue, setLocalStorageValue } from "@/lib/local-storage.
 // re-set. See issue #39 — 0.3.2 turned Ctrl+Enter send into Enter send; this brings the old binding back as an option.
 export type ChatSendMode = "enter" | "ctrl-enter";
 
-export const CHAT_SEND_MODE_KEY = "artex_chat_send_mode";
+export const CHAT_SEND_MODE_KEY = "vulnhunter_chat_send_mode";
 export const DEFAULT_CHAT_SEND_MODE: ChatSendMode = "enter";
 
 export const CHAT_SEND_MODE_OPTIONS: { value: ChatSendMode; label: string }[] = [
-  { value: "enter", label: "Enter to send, Shift+Enter for newline" },
-  { value: "ctrl-enter", label: "Ctrl+Enter to send, Enter for newline" },
+  { value: "enter", label: "Enter 发送，Shift+Enter 换行" },
+  { value: "ctrl-enter", label: "Ctrl+Enter 发送，Enter 换行" },
 ];
 
 function parseMode(raw: string | null): ChatSendMode {

@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"net/url"
 
-	"github.com/Autumn-27/artex/egress"
-	"github.com/Autumn-27/artex/intercept"
+	"vulnhunter/engine/egress"
+	"vulnhunter/engine/intercept"
 	actool "github.com/Autumn-27/norma/tool"
 )
 

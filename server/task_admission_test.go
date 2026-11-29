@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Autumn-27/artex/agent"
-	"github.com/Autumn-27/artex/db"
+	"vulnhunter/engine/agent"
+	"vulnhunter/engine/db"
 )
 
 func newAdmissionTestServer(m *Manager, available func(*Task) bool) *Server {

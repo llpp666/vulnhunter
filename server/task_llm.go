@@ -13,10 +13,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Autumn-27/artex/agent"
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/llmpool"
-	"github.com/Autumn-27/artex/llmrec"
+	"vulnhunter/engine/agent"
+	"vulnhunter/engine/db"
+	"vulnhunter/engine/llmpool"
+	"vulnhunter/engine/llmrec"
 	"github.com/Autumn-27/norma/llm"
 	"github.com/Autumn-27/norma/transcript"
 )
@@ -473,6 +473,10 @@ func streamTaskLLM(ctx context.Context, taskID string, req llm.CompletionRequest
 				return yield(event, nil)
 			}
 			retries, backoffOf := sameProviderRetryPolicy(selection.retry)
+			// Guarded provider: a 200 whose stream carries no model output at all is
+			// replayed once and then surfaced as errEmptyModelStream, so it can never
+			// masquerade as "the model finished thinking". See empty_stream_guard.go.
+			provider := withEmptyStreamGuard(selection.provider, taskID)
 			// Same-provider safe-window retry: a transient failure before committed
 			// (nothing delivered to the caller yet) can be replayed verbatim without
 			// duplicating model output or tool executions. After committed, on ctx cancellation, or on deterministic/quota errors it breaks out to the original pass-through/failover logic below.
@@ -481,7 +485,7 @@ func streamTaskLLM(ctx context.Context, taskID string, req llm.CompletionRequest
 				pending = nil
 				streamErr = nil
 				attemptUsage = llm.Usage{}
-				for event, err := range selection.provider.Stream(ctx, req) {
+				for event, err := range provider.Stream(ctx, req) {
 					if err != nil {
 						streamErr = err
 						break
@@ -658,6 +662,13 @@ func isRetryableStreamError(err error) bool {
 		return false
 	}
 	if isQuotaExhaustedError(err) {
+		return false
+	}
+	// An empty stream was already replayed by emptyStreamGuard (and twice by the
+	// SDK before that). Replaying it here would add up to six more identical
+	// requests against a gateway that is answering 200 with nothing; go straight
+	// to the layers that can change something — profile failover, intent re-run.
+	if errors.Is(err, errEmptyModelStream) {
 		return false
 	}
 	s := strings.ToLower(err.Error())

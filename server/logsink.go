@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Autumn-27/artex/db"
+	"vulnhunter/engine/db"
 )
 
 // LogLine is one captured backend log entry exposed by the /api/logs endpoints.
@@ -120,7 +120,12 @@ func (s *logSinkT) SetDB(ctx context.Context, pg *db.DB) {
 // Write implements io.Writer for the log package: one call per log.Printf line.
 func (s *logSinkT) Write(p []byte) (int, error) {
 	_, _ = s.out.Write(p) // keep the terminal output
-	line := strings.TrimRight(string(p), "\n")
+	// Postgres is UTF8-only, and log lines are not: a Windows child process writes
+	// GBK, and truncation helpers cut at byte offsets, so a multi-byte rune can be
+	// split mid-sequence (observed 0xe8 0xae 0xe2 → SQLSTATE 22021). The row was
+	// silently dropped, taking the evidence with it. Repair the string before it
+	// reaches the ring / SSE / DB; the stderr passthrough above keeps raw bytes.
+	line := strings.TrimRight(strings.ToValidUTF8(string(p), "\uFFFD"), "\n")
 	if strings.TrimSpace(line) != "" {
 		s.add(parseLog(line))
 	}

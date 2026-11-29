@@ -69,7 +69,7 @@ export default function SystemSettingsPage() {
   const saveWorkers = () => {
     const n = Number(workers);
     if (!Number.isInteger(n) || n <= 0) {
-      toast.error("Concurrency must be an integer greater than 0");
+      toast.error("并发数必须是大于 0 的整数");
       return;
     }
     setSavingWorkers(true);
@@ -77,9 +77,9 @@ export default function SystemSettingsPage() {
       .setSettings({ workers: n })
       .then((s) => {
         apply(s);
-        toast.success("Saved the concurrent worker agent count (applies to tasks started afterwards)");
+        toast.success("已保存并发 worker 智能体数量（对之后启动的任务生效）");
       })
-      .catch((e) => toast.error("Save failed: " + (e as Error).message))
+      .catch((e) => toast.error("保存失败：" + (e as Error).message))
       .finally(() => setSavingWorkers(false));
   };
 
@@ -89,9 +89,9 @@ export default function SystemSettingsPage() {
       .setSettings({ python_interpreter: pyInterp.trim() })
       .then((s) => {
         apply(s);
-        toast.success("Saved Python interpreter config");
+        toast.success("已保存 Python 解释器配置");
       })
-      .catch((e) => toast.error("Save failed: " + (e as Error).message))
+      .catch((e) => toast.error("保存失败：" + (e as Error).message))
       .finally(() => setSaving(false));
   };
   const detectPython = () => {
@@ -136,11 +136,11 @@ export default function SystemSettingsPage() {
       .setSettings({ agent_traffic_binding: v })
       .then((s) => {
         apply(s);
-        toast.success(v ? "Enabled automatic agent traffic binding" : "Disabled automatic agent traffic binding");
+        toast.success(v ? "已启用智能体流量自动绑定" : "已禁用智能体流量自动绑定");
       })
       .catch((e) => {
         setAgentTrafficBinding(!v);
-        toast.error(`Save failed: ${(e as Error).message}`);
+        toast.error(`保存失败：${(e as Error).message}`);
       })
       .finally(() => setSaving(false));
   };
@@ -159,11 +159,11 @@ export default function SystemSettingsPage() {
       .setSettings({ noa_compaction: v })
       .then((s) => {
         apply(s);
-        toast.success(v ? "Enabled noa context compaction (applies to runs started afterwards)" : "Disabled noa context compaction (built-in compaction restored)");
+        toast.success(v ? "已启用 noa 上下文压缩（对之后启动的运行生效）" : "已禁用 noa 上下文压缩（已恢复内置压缩）");
       })
       .catch((e) => {
         setNoaCompaction(!v); // revert on failure
-        toast.error(`Save failed: ${(e as Error).message}`);
+        toast.error(`保存失败：${(e as Error).message}`);
       });
   };
 
@@ -174,10 +174,10 @@ export default function SystemSettingsPage() {
       .setSettings(patch)
       .then((s) => {
         apply(s);
-        toast.success("Saved web search config");
+        toast.success("已保存联网搜索配置");
       })
       .catch((e) => {
-        toast.error("Save failed: " + (e as Error).message);
+        toast.error("保存失败：" + (e as Error).message);
         api
           .settings()
           .then(apply)
@@ -193,9 +193,9 @@ export default function SystemSettingsPage() {
       .then((s) => {
         apply(s);
         setBraveKeyInput("");
-        toast.success("Saved Brave API Key");
+        toast.success("已保存 Brave API Key");
       })
-      .catch((e) => toast.error("Save failed: " + (e as Error).message))
+      .catch((e) => toast.error("保存失败：" + (e as Error).message))
       .finally(() => setSavingKey(false));
   };
 
@@ -206,9 +206,9 @@ export default function SystemSettingsPage() {
       .then((s) => {
         apply(s);
         setTavilyKeyInput("");
-        toast.success("Saved Tavily API Key");
+        toast.success("已保存 Tavily API Key");
       })
-      .catch((e) => toast.error("Save failed: " + (e as Error).message))
+      .catch((e) => toast.error("保存失败：" + (e as Error).message))
       .finally(() => setSavingTavilyKey(false));
   };
 
@@ -219,9 +219,9 @@ export default function SystemSettingsPage() {
       .then((s) => {
         apply(s);
         setKeenableKeyInput("");
-        toast.success("Saved Keenable API Key");
+        toast.success("已保存 Keenable API Key");
       })
-      .catch((e) => toast.error("Save failed: " + (e as Error).message))
+      .catch((e) => toast.error("保存失败：" + (e as Error).message))
       .finally(() => setSavingKeenableKey(false));
   };
 
@@ -231,9 +231,9 @@ export default function SystemSettingsPage() {
       .setSettings({ web_search_proxy: proxyInput.trim() })
       .then((s) => {
         apply(s);
-        toast.success(proxyInput.trim() ? "Saved egress proxy" : "Cleared egress proxy (direct connection)");
+        toast.success(proxyInput.trim() ? "已保存出口代理" : "已清空出口代理（直连）");
       })
-      .catch((e) => toast.error("Save failed: " + (e as Error).message))
+      .catch((e) => toast.error("保存失败：" + (e as Error).message))
       .finally(() => setSavingProxy(false));
   };
 
@@ -243,9 +243,9 @@ export default function SystemSettingsPage() {
       .setSettings({ global_proxy: globalProxyInput.trim() })
       .then((s) => {
         apply(s);
-        toast.success(globalProxyInput.trim() ? "Saved global proxy" : "Cleared global proxy (direct connection)");
+        toast.success(globalProxyInput.trim() ? "已保存全局代理" : "已清空全局代理（直连）");
       })
-      .catch((e) => toast.error("Save failed: " + (e as Error).message))
+      .catch((e) => toast.error("保存失败：" + (e as Error).message))
       .finally(() => setSavingGlobalProxy(false));
   };
 
@@ -262,10 +262,10 @@ export default function SystemSettingsPage() {
         keenable_search_api_key: keenableKeyInput,
       })
       .then((r) => {
-        if (r.ok) toast.success(`Search test succeeded · ${r.backend} returned ${r.count} results`);
-        else toast.error("Search test failed: " + (r.error || "unknown error"));
+        if (r.ok) toast.success(`搜索测试成功 · ${r.backend} 返回 ${r.count} 条结果`);
+        else toast.error("搜索测试失败：" + (r.error || "未知错误"));
       })
-      .catch((e) => toast.error("Search test failed: " + (e as Error).message))
+      .catch((e) => toast.error("搜索测试失败：" + (e as Error).message))
       .finally(() => setTesting(false));
   };
 
@@ -275,8 +275,8 @@ export default function SystemSettingsPage() {
   return (
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">System settings</h1>
-        <p className="text-muted-foreground text-sm">Global runtime switches</p>
+        <h1 className="text-xl font-semibold tracking-tight">系统设置</h1>
+        <p className="text-muted-foreground text-sm">全局运行时开关</p>
       </div>
 
       {/* Multi-column instead of grid: the web search card is several times taller than the others and
@@ -289,19 +289,19 @@ export default function SystemSettingsPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <RadioTowerIcon className="size-4" />
-              Traffic capture
+              流量捕获
             </CardTitle>
             <CardDescription>
-              When enabled, every agent's HTTP traffic is stored in full through the recording proxy, and agents are injected with the traffic_search / traffic_get
-              tools and proxy configuration (the prompt includes proxy notes).
+              启用后，所有智能体的 HTTP 流量都会通过记录代理完整留存，并向智能体注入 traffic_search / traffic_get
+              工具与代理配置（提示词中包含代理说明）。
               <br />
-              When off (default) no traffic is recorded: the agent
-              does <b>not</b> receive proxy configuration or traffic tools, and the prompt contains <b>no</b> proxy-related content. Agents are rebuilt immediately after switching.
+              关闭时（默认）不记录任何流量：智能体
+              <b>不会</b>收到代理配置和流量工具，提示词中<b>不含</b>任何代理相关内容。切换后智能体会立即重建。
             </CardDescription>
           </CardHeader>
           <CardContent className="flex items-center justify-between gap-4">
             <Label htmlFor="traffic-capture" className="text-sm font-normal text-muted-foreground">
-              {trafficCapture ? "On · recording traffic and injecting proxy" : "Off · no recording, no proxy injection"}
+              {trafficCapture ? "已开启 · 记录流量并注入代理" : "已关闭 · 不记录、不注入代理"}
             </Label>
             <Switch
               id="traffic-capture"
@@ -318,19 +318,18 @@ export default function SystemSettingsPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <RadioTowerIcon className="size-4" />
-              Automatic agent traffic binding
+              智能体流量自动绑定
             </CardTitle>
             <CardDescription id="agent-traffic-binding-description">
-              Off by default. When enabled, the report agent triggered on vulnerability creation reviews existing HTTP requests/responses and links the matching traffic before writing the report.
-              <b>Reading packets and the extra tool calls increase token consumption.</b>
+              默认关闭。启用后，漏洞创建时触发的报告智能体会先复查已有 HTTP 请求/响应，在撰写报告前关联匹配的流量。
+              <b>读取报文与额外的工具调用会增加 Token 消耗。</b>
               <br />
-              Reporting still works for TCP, uncaptured traffic, or when no traffic matches. This switch does not affect traffic capture, manual binding, or viewing saved evidence. It takes effect for the
-              next round of agents; once disabled, new automatic bindings are rejected immediately.
+              TCP、未捕获的流量或无匹配流量时，报告仍可正常生成。该开关不影响流量捕获、手动绑定和查看已存证据。对下一轮智能体生效；关闭后新的自动绑定会立即被拒绝。
             </CardDescription>
           </CardHeader>
           <CardContent className="flex items-center justify-between gap-4">
             <Label htmlFor="agent-traffic-binding" className="text-sm font-normal text-muted-foreground">
-              {agentTrafficBinding ? "On · increases token consumption" : "Off · manual binding still available"}
+              {agentTrafficBinding ? "已开启 · 会增加 Token 消耗" : "已关闭 · 仍可手动绑定"}
             </Label>
             <Switch
               id="agent-traffic-binding"
@@ -346,39 +345,39 @@ export default function SystemSettingsPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <RadioTowerIcon className="size-4" />
-              Global proxy
+              全局代理
             </CardTitle>
             <CardDescription>
-              All agents' <b>target traffic</b> egresses through this proxy (hide the source IP / use a jump host). Supports <b>http / https / socks5</b>, optionally with{" "}
-              <code>user:pass</code> authentication. Empty = direct connection.
+              所有智能体的<b>目标流量</b>都经此代理出口（可隐藏源 IP / 使用跳板机）。支持 <b>http / https / socks5</b>，可选{" "}
+              <code>user:pass</code> 认证。留空即直连。
               <br />
-              With <b>traffic capture</b> on, it acts as the recording proxy's <b>upstream</b> (traffic is still stored in full, then egresses through this proxy); with capture off, it is injected directly into
-              the agent's bash / WebFetch egress. Independent of the web search proxy and the LLM proxy.
+              开启<b>流量捕获</b>时，它作为记录代理的<b>上游</b>（流量仍完整留存，再经此代理出口）；关闭捕获时，直接注入智能体的 bash / WebFetch
+              出口。与联网搜索代理、LLM 代理互不影响。
               <br />
-              <b>Note</b>: with <b>capture off</b>, socks5 relies on each CLI tool honoring <code>ALL_PROXY</code> (curl
-              works; some tools may ignore it). If you mainly use socks5, enable traffic capture — on that path the MITM
-              does the dialing itself, invisible to tools and reliably effective.
+              <b>注意</b>：<b>关闭捕获</b>时，socks5 依赖各 CLI 工具是否遵循 <code>ALL_PROXY</code>（curl
+              可用，部分工具可能忽略）。若主要使用 socks5，建议开启流量捕获——该链路由 MITM
+              自行拨号，对工具透明且稳定生效。
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-2">
             <Label htmlFor="global-proxy" className="text-sm font-normal text-muted-foreground">
-              Proxy address
+              代理地址
             </Label>
             <div className="flex items-center gap-2">
               <Input
                 id="global-proxy"
                 autoComplete="off"
-                placeholder="socks5://user:pass@host:1080 or http://host:port (empty = direct)"
+                placeholder="socks5://user:pass@host:1080 或 http://host:port（留空即直连）"
                 value={globalProxyInput}
                 disabled={!loaded || savingGlobalProxy}
                 onChange={(e) => setGlobalProxyInput(e.target.value)}
               />
               <Button type="button" onClick={saveGlobalProxy} disabled={!loaded || savingGlobalProxy}>
-                Save
+                保存
               </Button>
             </div>
             <p className="text-muted-foreground text-xs">
-              {globalProxyInput.trim() ? "Configured · all target traffic egresses through this proxy" : "Not configured · target traffic egresses directly"}
+              {globalProxyInput.trim() ? "已配置 · 所有目标流量经此代理出口" : "未配置 · 目标流量直连出口"}
             </p>
           </CardContent>
         </Card>
@@ -387,20 +386,20 @@ export default function SystemSettingsPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <ShieldAlertIcon className="size-4" />
-              Operation constraint injection
+              操作约束注入
             </CardTitle>
             <CardDescription>
-              When enabled, each task's <b>operation constraints</b> (the allow/deny entries maintained under "Operation constraints" in the task overview) are spliced into the corresponding agent's
-              system prompt to bound the exploration scope (e.g. "only test the current port", "no brute forcing").
+              启用后，各任务的<b>操作约束</b>（任务概览「操作约束」中维护的允许/拒绝条目）会拼接进对应智能体的
+              系统提示词，以约束探索范围（例如「只测当前端口」「不做爆破」）。
               <br />
-              You can control injection into the <b>planner</b> and the <b>worker</b> separately
-              ; both are on by default. Switching takes effect immediately (read on the next turn) without rebuilding agents. When off, the agent no longer sees the constraints.
+              可分别控制是否注入 <b>planner</b> 与 <b>worker</b>，
+              默认均开启。切换立即生效（下一轮读取），无需重建智能体；关闭后智能体不再看到约束。
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <div className="flex items-center justify-between gap-4">
               <Label htmlFor="inject-planner" className="text-sm font-normal text-muted-foreground">
-                Inject into planner{injectPlanner ? " · On" : " · Off"}
+                注入到 planner{injectPlanner ? " · 已开启" : " · 已关闭"}
               </Label>
               <Switch
                 id="inject-planner"
@@ -411,7 +410,7 @@ export default function SystemSettingsPage() {
             </div>
             <div className="flex items-center justify-between gap-4">
               <Label htmlFor="inject-worker" className="text-sm font-normal text-muted-foreground">
-                Inject into worker{injectWorker ? " · On" : " · Off"}
+                注入到 worker{injectWorker ? " · 已开启" : " · 已关闭"}
               </Label>
               <Switch
                 id="inject-worker"
@@ -427,20 +426,20 @@ export default function SystemSettingsPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <FlaskConicalIcon className="size-4" />
-              Experimental features
+              实验性功能
             </CardTitle>
             <CardDescription>
-              Mechanisms still being validated, off by default. They may change agent behavior or affect stability; enable only after understanding the impact.
+              仍在验证中的机制，默认关闭。可能改变智能体行为或影响稳定性，请在了解影响后再启用。
               <br />
-              <b>noa context compaction</b>: the model actively compacts long conversation history (norma v0.4.0). When enabled, the four agent types integrated into the platform (
-              <b>planner / worker / main agent / chat</b>) switch to noa-managed context in place of the built-in compaction,
-              and the pre-compaction originals are archived under the task working directory for later review. Switching takes effect immediately (for runs started afterwards) without rebuilding agents;
-              when disabled, the built-in compaction is restored immediately.
+              <b>noa 上下文压缩</b>：由模型主动压缩较长的对话历史（norma v0.4.0）。启用后，接入平台的四类智能体（
+              <b>planner / worker / 主智能体 / 对话</b>）改用 noa 管理的上下文替代内置压缩，
+              压缩前的原文归档在任务工作目录下，便于事后复查。切换立即生效（对之后启动的运行），无需重建智能体；
+              关闭后立即恢复内置压缩。
             </CardDescription>
           </CardHeader>
           <CardContent className="flex items-center justify-between gap-4">
             <Label htmlFor="noa-compaction" className="text-sm font-normal text-muted-foreground">
-              noa context compaction{noaCompaction ? " · On" : " · Off"}
+              noa 上下文压缩{noaCompaction ? " · 已开启" : " · 已关闭"}
             </Label>
             <Switch
               id="noa-compaction"
@@ -455,22 +454,22 @@ export default function SystemSettingsPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <SearchIcon className="size-4" />
-              Web search
+              联网搜索
             </CardTitle>
             <CardDescription>
-              This is the web search <b>master switch + source config</b>. Only when it is enabled can <b>each agent's config</b> separately choose whether to enable
-              <b>web_search</b> (returns only titles/links/snippets without fetching bodies; fetching is handled by WebFetch). Web search does <b>not</b> go through
-              the recording proxy and is independent of traffic capture.
+              这是联网搜索的<b>总开关 + 来源配置</b>。只有启用后，<b>各智能体配置</b>才能自行选择是否开启
+              <b>web_search</b>（仅返回标题/链接/摘要，不抓取正文，抓取由 WebFetch 负责）。联网搜索<b>不</b>经
+              记录代理，与流量捕获无关。
               <br />
-              Sources: <b>DuckDuckGo (ddgs)</b> (no key needed), <b>Brave (free tier)</b> (requires a Brave API Key),{" "}
-              <b>Tavily</b> (requires a Tavily API Key) or <b>DeepSeek</b> (reuses the current LLM config). When the master switch is off, the
-              per-agent web search switches are unavailable.
+              来源：<b>DuckDuckGo（ddgs）</b>（无需 Key）、<b>Brave（免费额度）</b>（需 Brave API Key）、{" "}
+              <b>Tavily</b>（需 Tavily API Key）或 <b>DeepSeek</b>（复用当前 LLM 配置）。总开关关闭时，
+              各智能体的联网搜索开关不可用。
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <div className="flex items-center justify-between gap-4">
               <Label htmlFor="web-search" className="text-sm font-normal text-muted-foreground">
-                {webSearch ? "Master switch on · can be enabled per agent config" : "Off · agents cannot enable web search"}
+                {webSearch ? "总开关已开启 · 可在各智能体配置中开启" : "已关闭 · 智能体无法开启联网搜索"}
               </Label>
               <Switch
                 id="web-search"
@@ -485,7 +484,7 @@ export default function SystemSettingsPage() {
 
             {webSearch && (
               <div className="flex items-center justify-between gap-4">
-                <Label className="text-sm font-normal text-muted-foreground">Search source</Label>
+                <Label className="text-sm font-normal text-muted-foreground">搜索来源</Label>
                 <Select
                   value={backend}
                   disabled={!loaded || saving}
@@ -495,14 +494,14 @@ export default function SystemSettingsPage() {
                   }}
                 >
                   <SelectTrigger className="w-48 shrink-0">
-                    <SelectValue placeholder="Choose a source" />
+                    <SelectValue placeholder="选择来源" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="ddgs">DuckDuckGo (ddgs · free, no key)</SelectItem>
-                    <SelectItem value="brave-free">Brave (free tier · requires key)</SelectItem>
-                    <SelectItem value="tavily">Tavily (requires key)</SelectItem>
-                    <SelectItem value="keenable">Keenable (keyless, optional key)</SelectItem>
-                    <SelectItem value="deepseek">DeepSeek (official)</SelectItem>
+                    <SelectItem value="ddgs">DuckDuckGo（ddgs · 免费，无需 Key）</SelectItem>
+                    <SelectItem value="brave-free">Brave（免费额度 · 需 Key）</SelectItem>
+                    <SelectItem value="tavily">Tavily（需 Key）</SelectItem>
+                    <SelectItem value="keenable">Keenable（可无 Key，Key 可选）</SelectItem>
+                    <SelectItem value="deepseek">DeepSeek（官方）</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -510,19 +509,19 @@ export default function SystemSettingsPage() {
 
             {webSearch && backend === "deepseek" && (
               <div className="border-border/60 bg-muted/30 flex flex-col gap-2 rounded-md border p-3">
-                <p className="text-sm font-medium">DeepSeek official web search</p>
+                <p className="text-sm font-medium">DeepSeek 官方联网搜索</p>
                 <p className="text-muted-foreground text-xs leading-relaxed">
-                  This source directly reuses the <b>currently active LLM config</b>. It therefore
-                  supports <b>official DeepSeek models only</b>, and that config <b>must use the anthropic protocol</b>
-                  — DeepSeek's OpenAI-protocol endpoint does not support server-side search. This source may stop working after switching LLM configs.
+                  该来源直接复用<b>当前生效的 LLM 配置</b>，因此
+                  仅支持<b>官方 DeepSeek 模型</b>，且该配置<b>必须使用 anthropic 协议</b>
+                  ——DeepSeek 的 OpenAI 协议端点不支持服务端搜索。切换 LLM 配置后该来源可能失效。
                 </p>
                 <p className="text-muted-foreground text-xs leading-relaxed">
-                  Unlike other sources, the search runs <b>server-side on DeepSeek</b>: each search consumes an extra model call (incurring token
-                  costs), search requests <b>do not go through the egress proxy above</b> and are <b>not recorded as traffic</b>; results contain <b>titles and links only</b>
-                  (no snippets); use WebFetch when you need the page body.
+                  与其他来源不同，搜索在 <b>DeepSeek 服务端</b>执行：每次搜索会额外消耗一次模型调用（产生 Token
+                  费用），搜索请求<b>不经上方出口代理</b>，也<b>不计入流量</b>；结果只含<b>标题与链接</b>
+                  （无摘要），需要正文时用 WebFetch。
                 </p>
                 <p className="text-muted-foreground text-xs leading-relaxed">
-                  Verify these conditions yourself; the system does not block on them. Use the "Test search" button below to run a real search and check.
+                  以上条件需自行确认，系统不会拦截。可用下方「测试搜索」按钮实际跑一次搜索验证。
                 </p>
               </div>
             )}
@@ -530,15 +529,15 @@ export default function SystemSettingsPage() {
             {webSearch && backend === "brave-free" && (
               <div className="flex flex-col gap-2">
                 <Label htmlFor="brave-key" className="text-sm font-normal text-muted-foreground">
-                  Brave Search API Key
-                  {braveKeySet && <span className="ml-2 text-xs text-emerald-500">Configured</span>}
+                  Brave 搜索 API Key
+                  {braveKeySet && <span className="ml-2 text-xs text-emerald-500">已配置</span>}
                 </Label>
                 <div className="flex items-center gap-2">
                   <Input
                     id="brave-key"
                     type="password"
                     autoComplete="off"
-                    placeholder={braveKeySet ? "Configured (leave empty to keep)" : "Enter Brave API Key"}
+                    placeholder={braveKeySet ? "已配置（留空则不修改）" : "输入 Brave API Key"}
                     value={braveKeyInput}
                     disabled={!loaded || savingKey}
                     onChange={(e) => setBraveKeyInput(e.target.value)}
@@ -553,11 +552,11 @@ export default function SystemSettingsPage() {
                 </div>
                 {braveNeedsKey && (
                   <p className="text-xs text-amber-500">
-                    Brave is selected but no key is configured — the search tool stays disabled until you save one.
+                    已选择 Brave 但未配置 Key，保存 Key 前搜索工具保持禁用。
                   </p>
                 )}
                 <p className="text-muted-foreground text-xs">
-                  The free tier allows about 2,000 queries/month. Get a key at https://brave.com/search/api/.
+                  免费额度约每月 2000 次查询。前往 https://brave.com/search/api/ 获取 Key。
                 </p>
               </div>
             )}
@@ -565,15 +564,15 @@ export default function SystemSettingsPage() {
             {webSearch && backend === "tavily" && (
               <div className="flex flex-col gap-2">
                 <Label htmlFor="tavily-key" className="text-sm font-normal text-muted-foreground">
-                  Tavily Search API Key
-                  {tavilyKeySet && <span className="ml-2 text-xs text-emerald-500">Configured</span>}
+                  Tavily 搜索 API Key
+                  {tavilyKeySet && <span className="ml-2 text-xs text-emerald-500">已配置</span>}
                 </Label>
                 <div className="flex items-center gap-2">
                   <Input
                     id="tavily-key"
                     type="password"
                     autoComplete="off"
-                    placeholder={tavilyKeySet ? "Configured (leave empty to keep)" : "Enter Tavily API Key (tvly-…)"}
+                    placeholder={tavilyKeySet ? "已配置（留空则不修改）" : "输入 Tavily API Key（tvly-…）"}
                     value={tavilyKeyInput}
                     disabled={!loaded || savingTavilyKey}
                     onChange={(e) => setTavilyKeyInput(e.target.value)}
@@ -588,25 +587,25 @@ export default function SystemSettingsPage() {
                 </div>
                 {webSearch && backend === "tavily" && !tavilyKeySet && (
                   <p className="text-xs text-amber-500">
-                    Tavily is selected but no key is configured — the search tool stays disabled until you save one.
+                    已选择 Tavily 但未配置 Key，保存 Key 前搜索工具保持禁用。
                   </p>
                 )}
-                <p className="text-muted-foreground text-xs">Register and get an API key at https://tavily.com.</p>
+                <p className="text-muted-foreground text-xs">前往 https://tavily.com 注册并获取 API Key。</p>
               </div>
             )}
 
             {webSearch && backend === "keenable" && (
               <div className="flex flex-col gap-2">
                 <Label htmlFor="keenable-key" className="text-sm font-normal text-muted-foreground">
-                  Keenable Search API Key (optional)
-                  {keenableKeySet && <span className="ml-2 text-xs text-emerald-500">Configured</span>}
+                  Keenable 搜索 API Key（可选）
+                  {keenableKeySet && <span className="ml-2 text-xs text-emerald-500">已配置</span>}
                 </Label>
                 <div className="flex items-center gap-2">
                   <Input
                     id="keenable-key"
                     type="password"
                     autoComplete="off"
-                    placeholder={keenableKeySet ? "Configured (leave empty to keep)" : "Optional: leave empty for the keyless endpoint"}
+                    placeholder={keenableKeySet ? "已配置（留空则不修改）" : "可选：留空则使用免 Key 端点"}
                     value={keenableKeyInput}
                     disabled={!loaded || savingKeenableKey}
                     onChange={(e) => setKeenableKeyInput(e.target.value)}
@@ -620,10 +619,9 @@ export default function SystemSettingsPage() {
                   </Button>
                 </div>
                 <p className="text-muted-foreground text-xs leading-relaxed">
-                  Queries leave this instance and go to api.keenable.ai. The request carries{" "}
-                  <b>X-Keenable-Title: ARTEX</b> so the provider can identify the caller. With no key, the
-                  public endpoint is rate-limited per IP; a key raises the limit, but the backend works
-                  without one.
+                  查询会离开本实例发往 api.keenable.ai。请求携带{" "}
+                  <b>X-Keenable-Title: VulnHunter</b> 以便服务方识别调用方。无 Key 时，
+                  公共端点按 IP 限流；有 Key 可提高限额，但没有 Key 后端也能正常工作。
                 </p>
               </div>
             )}
@@ -631,23 +629,23 @@ export default function SystemSettingsPage() {
             {webSearch && (
               <div className="flex flex-col gap-2">
                 <Label htmlFor="ws-proxy" className="text-sm font-normal text-muted-foreground">
-                  Egress proxy (optional)
+                  出口代理（可选）
                 </Label>
                 <div className="flex items-center gap-2">
                   <Input
                     id="ws-proxy"
                     autoComplete="off"
-                    placeholder="http://host:port or socks5://host:port (empty = direct)"
+                    placeholder="http://host:port 或 socks5://host:port（留空即直连）"
                     value={proxyInput}
                     disabled={!loaded || savingProxy}
                     onChange={(e) => setProxyInput(e.target.value)}
                   />
                   <Button type="button" onClick={saveProxy} disabled={!loaded || savingProxy}>
-                    Save
+                    保存
                   </Button>
                 </div>
                 <p className="text-muted-foreground text-xs">
-                  A dedicated egress proxy used only to reach search endpoints (VPN/SOCKS etc.). Unrelated to the traffic-recording MITM proxy; use it to reach endpoints when the network is blocked.
+                  仅用于访问搜索端点的专用出口代理（VPN/SOCKS 等）。与流量记录的 MITM 代理无关，可在网络受限时打通端点。
                 </p>
               </div>
             )}
@@ -655,7 +653,7 @@ export default function SystemSettingsPage() {
             {webSearch && (
               <div className="flex items-center justify-between gap-4 border-t pt-4">
                 <p className="text-muted-foreground text-xs">
-                  Run a real "test" search with the current config (source + proxy + key) to verify it works.
+                  用当前配置（来源 + 代理 + Key）实际跑一次「测试」搜索，验证是否可用。
                 </p>
                 <Button
                   type="button"
@@ -664,7 +662,7 @@ export default function SystemSettingsPage() {
                   disabled={!loaded || testing}
                   className="shrink-0"
                 >
-                  {testing ? "Testing…" : "Test search"}
+                  {testing ? "测试中…" : "测试搜索"}
                 </Button>
               </div>
             )}
@@ -675,27 +673,27 @@ export default function SystemSettingsPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <RadioTowerIcon className="size-4" />
-              Custom scripts · Python interpreter
+              自定义脚本 · Python 解释器
             </CardTitle>
             <CardDescription>
-              Custom <b>script</b> tools run Python with it. Auto-detected at startup (python3 first); you can enter an absolute path to a venv /
-              specific version here; leave empty to auto-detect at runtime.
+              自定义<b>脚本</b>工具用它运行 Python。启动时自动探测（优先 python3）；可在此填写 venv /
+              指定版本的绝对路径，留空则在运行时自动探测。
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
             <div className="flex items-center gap-2">
               <Input
                 className="font-mono text-sm"
-                placeholder="/usr/bin/python3 (empty = auto-detect)"
+                placeholder="/usr/bin/python3（留空即自动探测）"
                 value={pyInterp}
                 disabled={!loaded || saving}
                 onChange={(e) => setPyInterp(e.target.value)}
               />
               <Button variant="outline" onClick={detectPython} disabled={!loaded || saving}>
-                Re-detect
+                重新探测
               </Button>
               <Button onClick={savePython} disabled={!loaded || saving}>
-                Save
+                保存
               </Button>
             </div>
           </CardContent>
@@ -705,11 +703,11 @@ export default function SystemSettingsPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <CpuIcon className="size-4" />
-              Work concurrency · worker agent count
+              工作并发 · worker 智能体数量
             </CardTitle>
             <CardDescription>
-              The number of worker agents running concurrently per task (default 3). Higher values mean more parallel probing and higher consumption. Changes
-              <b>apply to tasks started afterwards</b>; running tasks are unaffected.
+              每个任务并行运行的 worker 智能体数量（默认 3）。数值越大并发探测越多、消耗越高。修改
+              <b>对之后启动的任务生效</b>，运行中的任务不受影响。
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
@@ -724,7 +722,7 @@ export default function SystemSettingsPage() {
                 onChange={(e) => setWorkers(e.target.value)}
               />
               <Button onClick={saveWorkers} disabled={!loaded || savingWorkers}>
-                Save
+                保存
               </Button>
             </div>
           </CardContent>
@@ -734,17 +732,17 @@ export default function SystemSettingsPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <KeyboardIcon className="size-4" />
-              Chat input send key binding
+              对话输入发送键绑定
             </CardTitle>
             <CardDescription>
-              Shared by the main-agent chat inputs on the chat page and task details; takes effect immediately on selection, no saving needed.
+              对话页与任务详情中的主智能体对话输入框共用；选择后立即生效，无需保存。
               <br />
-              This preference <b>lives only in this browser</b>, does not sync with the account, and must be set again after switching browsers or clearing site data.
+              该偏好<b>仅保存在当前浏览器</b>，不随账号同步，更换浏览器或清除站点数据后需重新设置。
             </CardDescription>
           </CardHeader>
           <CardContent className="flex items-center justify-between gap-4">
             <Label htmlFor="chat-send-mode" className="text-sm font-normal text-muted-foreground">
-              Send mode
+              发送方式
             </Label>
             <Select value={sendMode} onValueChange={(v) => setChatSendMode(v as ChatSendMode)}>
               <SelectTrigger id="chat-send-mode" className="w-72">

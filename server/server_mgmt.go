@@ -24,9 +24,9 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/Autumn-27/artex/agent"
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/notify"
+	"vulnhunter/engine/agent"
+	"vulnhunter/engine/db"
+	"vulnhunter/engine/notify"
 	"github.com/Autumn-27/norma/llm"
 	"github.com/Autumn-27/norma/skill"
 )
@@ -1782,7 +1782,12 @@ func skillRelPath(file string) (string, string) {
 	if clean == "." || filepath.IsAbs(clean) || strings.HasPrefix(clean, "..") {
 		return "", "invalid path"
 	}
-	return clean, ""
+	// 5. The contract is a POSIX-style relative path: the value is echoed back in
+	//    JSON, compared with zip entry names and with the paths walkSkillFiles
+	//    reports, all of which use "/". On Windows Clean returns `a\b`, so a file
+	//    listed as "scripts/run.py" would not match the path the caller sent back.
+	//    The FS calls all go through filepath.Join, which accepts "/" on Windows.
+	return filepath.ToSlash(clean), ""
 }
 
 // walkSkillFiles returns all files under root (relative to root), sorted,
@@ -1800,6 +1805,11 @@ func walkSkillFiles(root string) ([]string, error) {
 		if relErr != nil || rel == "." {
 			return nil
 		}
+		// POSIX separators: the frontend splits on "/" and appends one to mark a
+		// directory. filepath.Rel returns `scripts\mid.py` on Windows, which the
+		// tree renders as a folder literally named `mid.py\` and a file named
+		// `main.py`, so every entry is normalized before it leaves here.
+		rel = filepath.ToSlash(rel)
 		if d.IsDir() {
 			entries = append(entries, rel+"/")
 		} else {
@@ -2095,7 +2105,12 @@ func (s *Server) pgSaveProfile(w http.ResponseWriter, r *http.Request) {
 	// profile's key/model/priority/pool_exclude edit reshapes the chain, so the
 	// engine's provider has to be rebuilt either way.
 	s.reapplyActiveProfile()
-	writeJSON(w, 200, map[string]any{"id": id})
+	// api_key_kept: a blank api_key on UPDATE means "keep the stored one" — db.SaveProfile
+	// simply omits the column. The UI's key field always opens blank (it shows a masked hint
+	// instead), so "I typed a new key, hit Test, it passed, done" silently keeps the old
+	// credential and every later request keeps failing on it. Echoing the fact lets the caller
+	// say "key unchanged" instead of a bare success that reads as "saved what I typed".
+	writeJSON(w, 200, map[string]any{"id": id, "api_key_kept": p.ID != 0 && p.APIKey == ""})
 }
 
 // pgGetLLMRetryPolicy returns the global retry policy (per-layer counts +

@@ -1,4 +1,4 @@
-// Package db is the PostgreSQL data source for ARTEX (replacing the old graph
+// Package db is the PostgreSQL data source for VulnHunter (replacing the old graph
 // single-file SQLite). It opens the connection, applies the schema, and seeds
 // the built-in agents and variable catalog.
 //
@@ -24,7 +24,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Autumn-27/artex/config"
+	"vulnhunter/engine/config"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	_ "github.com/jackc/pgx/v5/stdlib" // pgx database/sql driver ("pgx")
@@ -102,21 +102,21 @@ func coordinateWithSchemaMigration(tx *sql.Tx) error {
 }
 
 // DSN resolves the PostgreSQL connection string and reports where it came from.
-// Precedence: env ARTEX_PG_DSN > config file (config.json). There is no
+// Precedence: env VH_PG_DSN > config file (config.json). There is no
 // built-in default — it errors if neither source is configured.
 func DSN() (dsn, source string, err error) {
 	return config.PostgresDSN()
 }
 
-// SuffixTestDatabase rewrites the ARTEX_PG_DSN environment variable so its
-// database name carries the given suffix (artex -> artex_agent). Called from
+// SuffixTestDatabase rewrites the VH_PG_DSN environment variable so its
+// database name carries the given suffix (vulnhunter -> vulnhunter_agent). Called from
 // package TestMain functions so every go test package runs against its own
 // database: parallel package processes then cannot contend on the same tables
-// (the under-load deadlock family, #80). No-op when ARTEX_PG_DSN is unset —
+// (the under-load deadlock family, #80). No-op when VH_PG_DSN is unset —
 // config-file and production paths are untouched. Open creates the suffixed
 // database automatically (ensureDatabase).
 func SuffixTestDatabase(suffix string) {
-	v := strings.TrimSpace(os.Getenv("ARTEX_PG_DSN"))
+	v := strings.TrimSpace(os.Getenv("VH_PG_DSN"))
 	if v == "" {
 		return
 	}
@@ -125,7 +125,7 @@ func SuffixTestDatabase(suffix string) {
 		return
 	}
 	u.Path = "/" + strings.TrimPrefix(u.Path, "/") + "_" + suffix
-	_ = os.Setenv("ARTEX_PG_DSN", u.String())
+	_ = os.Setenv("VH_PG_DSN", u.String())
 }
 
 // DB wraps the shared *sql.DB. PG handles its own connection pool + concurrency
@@ -246,10 +246,10 @@ func intp(v int) *int { return &v }
 
 // builtinAgents mirrors docs §5(a). Built-in tools are not stored in the DB;
 // only agents + the variable catalog are seeded here.
-// Note: the interactive-shell default for planner/worker/mainagent/auto is set
-// to true uniformly by the interactive_shell_default_v1 block below (respecting
-// later toggles); interactiveShell here is only for new agents that need
-// "on by default at row creation".
+// Note: the interactive-shell default for worker/mainagent/auto is set to true
+// uniformly by the interactive_shell_default_v1 block below (respecting later
+// toggles); interactiveShell here is only for new agents that need "on by
+// default at row creation". planner is intentionally excluded — see that block.
 var builtinAgents = []builtinAgent{
 	{"goals", "Goal Decomposer", "goals", "Breaks a penetration testing task's goal into several independent, verifiable sub-goals.", []promptVar{
 		{"EngagementDescription", "Task description (test target/background)", "Test the example.com site", "exploration"},
@@ -311,14 +311,30 @@ ON CONFLICT (agent_id, var_name) DO UPDATE
 	if _, err := d.Exec(`DELETE FROM agent_prompt_vars WHERE var_name IN ('EngagementTitle', 'CoverageGaps', 'Now')`); err != nil {
 		return fmt.Errorf("cleanup renamed vars: %w", err)
 	}
-	// Default-on interactive_shell for the runtime agents (planner/worker/mainagent/auto)
-	// ONCE — respects a later user toggle-off (guarded by a settings flag). goals(one-shot
-	// decomposer) stays off. Runs after the column exists (schema applied before seed).
+	// Default-on interactive_shell for the runtime executor agents
+	// (worker/mainagent/auto) ONCE — respects a later user toggle-off (guarded by a
+	// settings flag). goals (one-shot decomposer) stays off. Runs after the column
+	// exists (schema applied before seed).
+	//
+	// planner is deliberately NOT in this list. Its lane is read + intent + goal
+	// judgement, and giving it a PTY re-arms execution behind planner.go's back
+	// (server/assembly.go injects shell_open/shell_send from this flag). The
+	// observations such a shell produces never reach the knowledge graph, because
+	// the planner lane has no record_fact — the exact 2026-11-23 task #6 regression.
 	if v, _, _ := d.GetSetting("interactive_shell_default_v1"); v != "true" {
-		if _, err := d.Exec(`UPDATE agents SET interactive_shell=true WHERE key IN ('planner','worker','mainagent','auto')`); err != nil {
+		if _, err := d.Exec(`UPDATE agents SET interactive_shell=true WHERE key IN ('worker','mainagent','auto')`); err != nil {
 			return fmt.Errorf("seed interactive_shell defaults: %w", err)
 		}
 		_ = d.SetSetting("interactive_shell_default_v1", "true")
+	}
+	// Self-heal databases seeded by the older default (which included planner): turn
+	// the flag off once, for planner only, so a deliberate user toggle on any other
+	// agent is left alone.
+	if v, _, _ := d.GetSetting("interactive_shell_planner_off_v1"); v != "true" {
+		if _, err := d.Exec(`UPDATE agents SET interactive_shell=false WHERE key='planner'`); err != nil {
+			return fmt.Errorf("disable planner interactive shell: %w", err)
+		}
+		_ = d.SetSetting("interactive_shell_planner_off_v1", "true")
 	}
 	// Seed the built-in browser (Playwright) MCP once — DISABLED by default (the
 	// user enables it when needed), no proxy by default. The traffic-capture
@@ -355,6 +371,9 @@ ON CONFLICT (name) DO NOTHING`,
 	}
 	if err := d.seedDefaultInterceptRulesV3(); err != nil {
 		return fmt.Errorf("seed intercept rules v3: %w", err)
+	}
+	if err := d.seedDefaultInterceptRulesV4(); err != nil {
+		return fmt.Errorf("seed intercept rules v4: %w", err)
 	}
 	if err := d.seedDefaultAssetInterceptRules(); err != nil {
 		return fmt.Errorf("seed asset intercept rules: %w", err)
@@ -700,4 +719,35 @@ WHERE NOT EXISTS (SELECT 1 FROM intercept_rules WHERE name = $1)`,
 		return fmt.Errorf("rule %q: %w", name, err)
 	}
 	return d.SetSetting("intercept_default_rules_v3", "done")
+}
+
+// sessionEndPathPattern matches a call that ends or revokes the session it was
+// given. This is the hard side of the src-6k red line "never logout / signout /
+// revoke the operator's session": the access handed to the test is the only one
+// it has, so ending it is damage even though nothing on the target changes.
+//
+// The verb must be a whole path segment followed by a separator, so a static
+// asset (/logout.js), a reminder page (/signout-reminder) and a policy path
+// (/revoke-policy) are not caught, while /logout?next=/, /api/sign-out and
+// /oauth/revokeToken are.
+//
+// Exported as a package const only so the seeded regex is unit-testable without a DB.
+const sessionEndPathPattern = `(?i)/(?:log[-_]?out|sign[-_]?out|log[-_]?off|revoke(?:token|session|all)?|invalidate(?:token|session)?)(?:\.(?:json|do|action|php|aspx?))?(?:[/?#"'\s]|$)`
+
+func (d *DB) seedDefaultInterceptRulesV4() error {
+	if v, _, _ := d.GetSetting("intercept_default_rules_v4"); v == "done" {
+		return nil
+	}
+	const name = "[built-in] End the operator session (logout / signout / revoke)"
+	if _, err := d.Exec(`
+INSERT INTO intercept_rules(name, enabled, priority, match_target, match_type, pattern, action, message, timeout_enabled, timeout_seconds, timeout_action)
+SELECT $1, true, 95, 'tool_input', 'regex', $2, 'deny', $3, false, 60, 'deny'
+WHERE NOT EXISTS (SELECT 1 FROM intercept_rules WHERE name = $1)`,
+		name,
+		sessionEndPathPattern,
+		"Ending the session given to this test is forbidden: /logout /signout /logoff /revoke /invalidate destroy the only access the test has. Do not test \"is the session still valid after logout\" either — test your own throwaway account instead",
+	); err != nil {
+		return fmt.Errorf("rule %q: %w", name, err)
+	}
+	return d.SetSetting("intercept_default_rules_v4", "done")
 }

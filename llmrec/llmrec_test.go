@@ -6,7 +6,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/Autumn-27/artex/db"
+	"vulnhunter/engine/db"
 	"github.com/Autumn-27/norma/llm"
 	"github.com/Autumn-27/norma/transcript"
 	"github.com/google/uuid"
@@ -151,10 +151,10 @@ func (meteredStreamProvider) Stream(context.Context, llm.CompletionRequest) iter
 }
 
 func TestSideUsageRecordedOnceOnConsumerCancellation(t *testing.T) {
-	t.Skip("timing-sensitive: passes locally, flaky on CI runners; tracked in BaaRai/ARTEX#9")
-	dsn := os.Getenv("ARTEX_PG_DSN")
+	t.Skip("timing-sensitive: passes locally, flaky on CI runners; tracked in llpp666/vulnhunter#9")
+	dsn := os.Getenv("VH_PG_DSN")
 	if dsn == "" {
-		t.Skip("requires isolated ARTEX_PG_DSN")
+		t.Skip("requires isolated VH_PG_DSN")
 	}
 	pg, err := db.Open(dsn)
 	if err != nil {

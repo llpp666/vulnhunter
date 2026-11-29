@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Autumn-27/artex/enrich"
-	"github.com/Autumn-27/artex/intercept"
+	"vulnhunter/engine/enrich"
+	"vulnhunter/engine/intercept"
 )
 
 // F13: the HTTP probe of the enrich engine connects through the pinned dialer.

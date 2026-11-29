@@ -9,11 +9,11 @@ import type { ParsedCompanyScopeText } from "@/lib/company-scope";
 import type { CompanyScopeKind } from "@/lib/types";
 
 const SCOPE_KIND_LABELS: Record<CompanyScopeKind, string> = {
-  domain: "domain",
+  domain: "域名",
   ip: "IP",
   cidr: "CIDR",
   icp: "ICP",
-  keyword: "keyword",
+  keyword: "关键词",
 };
 
 export function ScopeTextEditor({
@@ -21,8 +21,8 @@ export function ScopeTextEditor({
   value,
   onValueChange,
   parsed,
-  label = "Asset scope",
-  description = "One per line; domains, IPs, CIDRs, ICP filings, and company keywords are recognized automatically.",
+  label = "资产范围",
+  description = "每行一条；域名、IP、CIDR、ICP 备案和公司关键词会自动识别",
 }: {
   id: string;
   value: string;
@@ -52,7 +52,7 @@ export function ScopeTextEditor({
       />
       {parsed.rules.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 text-muted-foreground text-xs">
-          <span>{parsed.rules.length} recognized</span>
+          <span>已识别 {parsed.rules.length} 条</span>
           {Object.entries(SCOPE_KIND_LABELS).map(([kind, kindLabel]) => {
             const count = counts.get(kind as CompanyScopeKind) ?? 0;
             return count > 0 ? (
@@ -67,10 +67,10 @@ export function ScopeTextEditor({
         <FieldError>
           {parsed.errors.slice(0, 5).map((item) => (
             <span key={`${item.line}-${item.error}`} className="block">
-              Line {item.line}: {item.error}
+              Line {item.line}：{item.error}
             </span>
           ))}
-          {parsed.errors.length > 5 && <span className="block">{parsed.errors.length - 5} more errors</span>}
+          {parsed.errors.length > 5 && <span className="block">另有 {parsed.errors.length - 5} 个错误</span>}
         </FieldError>
       )}
     </Field>

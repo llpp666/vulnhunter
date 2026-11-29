@@ -8,8 +8,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/Autumn-27/artex/agent"
-	"github.com/Autumn-27/artex/db"
+	"vulnhunter/engine/agent"
+	"vulnhunter/engine/db"
 )
 
 const maxBatchControlIDs = 100

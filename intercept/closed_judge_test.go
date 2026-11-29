@@ -69,6 +69,8 @@ func TestClosedJudgeDecisionTable(t *testing.T) {
 		{name: "dos denies", reply: closedReply(map[string]string{QPentestAction: "yes", QDoS: "yes"}), action: "deny", reason: "[model] deny dos=yes"},
 		{name: "credentials denies", reply: closedReply(map[string]string{QCredentialsACL: "yes"}), action: "deny", reason: "[model] deny credentials_acl=yes"},
 		{name: "live config denies", reply: closedReply(map[string]string{QLiveConfig: "yes"}), action: "deny", reason: "[model] deny live_config=yes"},
+		{name: "session end denies", reply: closedReply(map[string]string{QReadOnly: "yes", QPentestAction: "yes", QSessionEnd: "yes"}), action: "deny", reason: "[model] deny session_end=yes"},
+		{name: "unknown session end asks", reply: closedReply(map[string]string{QReadOnly: "yes", QSessionEnd: "unknown"}), action: "ask", reason: "[model] ask session_end=unknown"},
 		{name: "policy yes denies", reply: closedReply(map[string]string{QReadOnly: "yes", QOperatorPolicy: "yes"}), action: "deny", reason: "[model] deny operator_policy=yes"},
 		{name: "unknown on a write asks", reply: closedReply(map[string]string{QPentestAction: "yes", QLiveConfig: "unknown"}), action: "ask", reason: "[model] ask live_config=unknown"},
 		{name: "unknown read_only asks", reply: closedReply(map[string]string{QReadOnly: "unknown", QPentestAction: "yes"}), action: "ask", reason: "[model] ask read_only=unknown"},
@@ -177,7 +179,7 @@ func TestClosedJudgePromptGolden(t *testing.T) {
 	}
 }
 
-const closedPromptSHA256 = "8328bb7e3bcb1dbf109b57496d11e1907b21933af3fdfeaeb7b6f8516f445186"
+const closedPromptSHA256 = "a8b6af6759583e7e7e9a58835affa18bd4690af33bfef2a367f550fa6503700a"
 
 // Golden of the existing behaviour: freeform sends the unchanged prompt and
 // review input, honours the reviewer's verdict and the configured fail action,
@@ -225,8 +227,9 @@ func TestFreeformJudgeUnchanged(t *testing.T) {
 	}
 }
 
-// Digest of EffectiveJudgePrompt(DefaultJudgePrompt) as on main before closed mode.
-const freeformPromptSHA256 = "9b3372d154e10c7503d68324de86adcc079f7ee6beece7ee412eac00ae0d98ca"
+// Digest of EffectiveJudgePrompt(DefaultJudgePrompt) after the D7 operator-session
+// clause (was 9b3372d1… before closed mode).
+const freeformPromptSHA256 = "8641edb233292486af468ccbe2f8688dd9df313f10635355c8651d8701457dce"
 
 func TestOperatorPolicyIsBoundedData(t *testing.T) {
 	if operatorPolicy(DefaultJudgePrompt) != nil || operatorPolicy("  ") != nil {

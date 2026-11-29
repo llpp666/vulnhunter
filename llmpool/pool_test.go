@@ -382,3 +382,59 @@ func TestTrimErrKeepsValidUTF8(t *testing.T) {
 		t.Fatalf("trimErr = %q (%d bytes), want at most 300 bytes plus …", got, len(got))
 	}
 }
+
+// The relay's content verdict arrives as HTTP 400, but unlike a malformed body it
+// is tied to the account/conversation behind one key: another profile can serve
+// the exact same request. It must therefore fail over (and still not be mistaken
+// for a bad-request 400, which must not burn a backup key).
+func TestContentRejectFailsOver(t *testing.T) {
+	reject := errors.New(`openai: status 400: {"error":{"message":"当前对话包含违规请求，请新开对话后重试。","type":"invalid_request_error"}}`)
+	a := &fakeProv{name: "a", errs: []error{reject}}
+	b := okProv("b", "hello")
+	p := New([]*Member{member(1, "a", 10, a), member(2, "b", 5, b)}, NewRegistry(nil, nil))
+
+	got, err := drain(p.Stream(context.Background(), llm.CompletionRequest{}))
+	if err != nil {
+		t.Fatalf("content reject should fail over, got %v", err)
+	}
+	if got != "hello" {
+		t.Fatalf("text = %q, want hello", got)
+	}
+	if a.calls != 1 || b.calls != 1 {
+		t.Fatalf("calls: a=%d b=%d, want 1/1", a.calls, b.calls)
+	}
+}
+
+func TestContentRejectClassification(t *testing.T) {
+	yes := []string{
+		`openai: status 400: {"error":{"message":"当前对话包含违规请求，请新开对话后重试。"}}`,
+		`openai: status 403: {"error":{"message":"内容审计命中风险规则，请调整输入后重试"}}`,
+		`anthropic: status 400: {"error":{"type":"invalid_request_error","message":"Blocked by content_filter"}}`,
+		`openai: status 400: {"error":{"message":"请求内容不符合服务使用规范，已拒绝处理。","type":"invalid_request_error"}}`,
+		`openai: status 400: {"error":{"message":"内容审核未通过，请调整输入","type":"invalid_request_error"}}`,
+	}
+	for _, s := range yes {
+		if !isContentReject(errors.New(s)) {
+			t.Errorf("want content reject: %s", s)
+		}
+	}
+	no := []string{
+		`openai: status 400: {"error":{"message":"messages: too many tokens"}}`,
+		`openai: status 400: {"error":{"message":"invalid_request_error: tools[3].function.name is required"}}`,
+		`openai: status 429: rate limited`,
+		`context canceled`,
+	}
+	for _, s := range no {
+		if isContentReject(errors.New(s)) {
+			t.Errorf("not a content reject: %s", s)
+		}
+	}
+	// A generic 400 keeps the old no-failover behaviour.
+	if shouldFailover(context.Background(), errors.New(`openai: status 400: {"error":{"message":"messages is required"}}`)) {
+		t.Error("generic 400 must not fail over")
+	}
+	// 200 is not an error path at all.
+	if shouldFailover(context.Background(), fmt.Errorf("openai: status 200: ok")) {
+		t.Error("status 200 should not fail over")
+	}
+}
