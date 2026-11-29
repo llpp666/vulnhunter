@@ -7,8 +7,8 @@ import (
 	"errors"
 	"fmt"
 
-	"vulnhunter/engine/sidequestion"
 	"github.com/google/uuid"
+	"vulnhunter/engine/sidequestion"
 )
 
 var ErrSideBusy = errors.New("the current session already has a side question being answered")

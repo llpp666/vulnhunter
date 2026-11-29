@@ -10,10 +10,10 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/Autumn-27/norma/llm"
 	"vulnhunter/engine/db"
 	"vulnhunter/engine/guard"
 	"vulnhunter/engine/intercept"
-	"github.com/Autumn-27/norma/llm"
 )
 
 // Every agent kind hands its tool calls to the hooks it is given, on the context

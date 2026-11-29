@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"vulnhunter/engine/sidequestion"
 	"github.com/Autumn-27/norma/llm"
+	"vulnhunter/engine/sidequestion"
 )
 
 func sideFixture(t *testing.T) (*DB, sidequestion.Snapshot) {

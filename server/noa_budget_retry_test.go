@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"testing"
 
-	"vulnhunter/engine/agent"
 	"github.com/Autumn-27/norma/harness"
+	"vulnhunter/engine/agent"
 )
 
 // A NOA budget refusal is deterministic: the engine must not rerun the intent,

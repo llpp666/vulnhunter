@@ -45,7 +45,7 @@ for (const scope of ["task", "session", "staging"]) {
     const s = setup();
     for (const sizes of [[512 * MiB + 1], [256 * MiB, 256 * MiB + 1]]) {
       const files = sizes.map((size, i) => ({ name: i + ".apk", size }));
-      await assert.rejects(s.api.chatUpload(scope, "42", files), /512 MiB.*combined size/);
+      await assert.rejects(s.api.chatUpload(scope, "42", files), /512 MiB 上传上限/);
     }
     assert.equal(s.forms.length, 0);
     assert.equal(s.requests.length, 0);

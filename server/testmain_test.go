@@ -5,8 +5,8 @@ import (
 	"os"
 	"testing"
 
-	"vulnhunter/engine/db"
 	_ "github.com/jackc/pgx/v5/stdlib"
+	"vulnhunter/engine/db"
 )
 
 // TestMain acquires a PostgreSQL advisory lock (7337741002) for the entire

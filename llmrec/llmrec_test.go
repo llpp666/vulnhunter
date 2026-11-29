@@ -6,10 +6,10 @@ import (
 	"os"
 	"testing"
 
-	"vulnhunter/engine/db"
 	"github.com/Autumn-27/norma/llm"
 	"github.com/Autumn-27/norma/transcript"
 	"github.com/google/uuid"
+	"vulnhunter/engine/db"
 )
 
 type completeProvider struct{}

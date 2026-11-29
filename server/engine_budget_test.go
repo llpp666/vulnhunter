@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Autumn-27/norma/llm"
 	"vulnhunter/engine/agent"
 	pgdb "vulnhunter/engine/db"
-	"github.com/Autumn-27/norma/llm"
 )
 
 // With the budget env vars unset the engine decides exactly as before (no round

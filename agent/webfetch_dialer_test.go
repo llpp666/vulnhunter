@@ -15,10 +15,10 @@ import (
 	"sync/atomic"
 	"testing"
 
+	actool "github.com/Autumn-27/norma/tool"
 	"vulnhunter/engine/db"
 	"vulnhunter/engine/guard"
 	"vulnhunter/engine/intercept"
-	actool "github.com/Autumn-27/norma/tool"
 )
 
 // Step 2.1: the WebFetch tool of every agent kind connects through the pinned

@@ -11,12 +11,12 @@ import (
 	"sync/atomic"
 	"time"
 
-	"vulnhunter/engine/agent"
-	"vulnhunter/engine/db"
-	"vulnhunter/engine/intercept"
 	"github.com/Autumn-27/norma/harness"
 	"github.com/Autumn-27/norma/llm"
 	"github.com/jackc/pgx/v5/pgconn"
+	"vulnhunter/engine/agent"
+	"vulnhunter/engine/db"
+	"vulnhunter/engine/intercept"
 )
 
 // isFKViolation reports whether err is a Postgres foreign-key violation (SQLSTATE

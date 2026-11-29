@@ -6,9 +6,9 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/Autumn-27/norma/llm"
 	"vulnhunter/engine/agent"
 	"vulnhunter/engine/llmrec"
-	"github.com/Autumn-27/norma/llm"
 )
 
 // stopReasonProvider ends a streamed call with the given stop reason and no

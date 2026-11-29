@@ -6,9 +6,9 @@ import (
 	"sync/atomic"
 	"testing"
 
+	actool "github.com/Autumn-27/norma/tool"
 	"vulnhunter/engine/egress"
 	"vulnhunter/engine/intercept"
-	actool "github.com/Autumn-27/norma/tool"
 )
 
 // pinNoiseOff runs t with the off noise profile, whatever VH_NOISE_PROFILE says.

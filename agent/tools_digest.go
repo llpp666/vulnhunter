@@ -12,8 +12,8 @@ import (
 	"fmt"
 	"sort"
 
-	"vulnhunter/engine/db"
 	actool "github.com/Autumn-27/norma/tool"
+	"vulnhunter/engine/db"
 )
 
 // digestMemberEntry builds the compact per-member view expand_digest returns —

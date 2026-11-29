@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/Autumn-27/norma/llm"
 	"vulnhunter/engine/agent"
 	"vulnhunter/engine/db"
 	"vulnhunter/engine/llmpool"
-	"github.com/Autumn-27/norma/llm"
 )
 
 // healthHooks runs one logical call on p and reports every physical attempt to

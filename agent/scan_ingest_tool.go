@@ -10,9 +10,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"vulnhunter/engine/db"
 	acperm "github.com/Autumn-27/norma/permission"
 	actool "github.com/Autumn-27/norma/tool"
+	"vulnhunter/engine/db"
 )
 
 // scanMaxFileBytes caps the scanner output file read by ingest_scan_output.

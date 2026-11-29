@@ -18,8 +18,8 @@ import (
 	"sync"
 	"time"
 
-	"vulnhunter/engine/intercept"
 	"github.com/Autumn-27/norma/hook"
+	"vulnhunter/engine/intercept"
 )
 
 // AuditEntry records one gated tool call.

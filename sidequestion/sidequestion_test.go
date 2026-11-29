@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"vulnhunter/engine/llmpool"
 	"github.com/Autumn-27/norma/harness"
 	"github.com/Autumn-27/norma/llm"
+	"vulnhunter/engine/llmpool"
 )
 
 type fakeProvider struct {

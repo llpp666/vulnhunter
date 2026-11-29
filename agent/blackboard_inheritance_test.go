@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"vulnhunter/engine/db"
 	actool "github.com/Autumn-27/norma/tool"
+	"vulnhunter/engine/db"
 )
 
 func callReadJSON(t *testing.T, tool actool.CoreTool, input string) any {

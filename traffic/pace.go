@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"time"
 
-	"vulnhunter/engine/egress"
 	mproxy "github.com/lqqyt2423/go-mitmproxy/proxy"
+	"vulnhunter/engine/egress"
 )
 
 // paceWaitMax bounds the pacing wait of one request. Past it the request is

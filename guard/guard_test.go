@@ -8,9 +8,9 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/Autumn-27/norma/hook"
 	"vulnhunter/engine/db"
 	"vulnhunter/engine/intercept"
-	"github.com/Autumn-27/norma/hook"
 )
 
 // A guard with no interceptor no longer hard-blocks anything: destructive/exfil

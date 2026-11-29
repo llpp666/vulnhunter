@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strings"
 
-	"vulnhunter/engine/db"
 	actool "github.com/Autumn-27/norma/tool"
+	"vulnhunter/engine/db"
 )
 
 // recordCoverage writes one coverage-ledger entry (db/coverage_ledger.go). It is a

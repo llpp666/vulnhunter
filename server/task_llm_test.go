@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"vulnhunter/engine/agent"
-	"vulnhunter/engine/db"
 	"github.com/Autumn-27/norma/harness"
 	"github.com/Autumn-27/norma/llm"
+	"vulnhunter/engine/agent"
+	"vulnhunter/engine/db"
 )
 
 type scriptedLLMProvider struct {

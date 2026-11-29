@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"vulnhunter/engine/db"
 	actool "github.com/Autumn-27/norma/tool"
+	"vulnhunter/engine/db"
 )
 
 // normalizeFactSource: empty is inference, every enum value is kept, case and

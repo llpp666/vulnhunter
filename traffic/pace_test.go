@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"vulnhunter/engine/egress"
 	mproxy "github.com/lqqyt2423/go-mitmproxy/proxy"
+	"vulnhunter/engine/egress"
 )
 
 // startProxy runs a real recording proxy on a free loopback port and returns it

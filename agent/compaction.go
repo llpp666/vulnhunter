@@ -26,9 +26,9 @@ import (
 	"sync"
 	"time"
 
-	"vulnhunter/engine/db"
 	"github.com/Autumn-27/norma/llm"
 	"github.com/Autumn-27/norma/transcript"
+	"vulnhunter/engine/db"
 )
 
 // Compactor performs background cold-node compaction for many explorations.

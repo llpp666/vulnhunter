@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"vulnhunter/engine/db"
 	"github.com/Autumn-27/norma/llm"
 	"github.com/Autumn-27/norma/transcript"
+	"vulnhunter/engine/db"
 )
 
 type taskIDContextKey struct{}

@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	pgdb "vulnhunter/engine/db"
 	"github.com/klauspost/compress/zstd"
+	pgdb "vulnhunter/engine/db"
 )
 
 func TestTaskArchivePackageFilesRoundTrip(t *testing.T) {

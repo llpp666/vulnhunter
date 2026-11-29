@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Autumn-27/norma/llm"
 	"vulnhunter/engine/agent"
 	"vulnhunter/engine/db"
 	"vulnhunter/engine/guard"
 	"vulnhunter/engine/intercept"
-	"github.com/Autumn-27/norma/llm"
 )
 
 // Target-gate wiring: every platform-owned session starts on a context that

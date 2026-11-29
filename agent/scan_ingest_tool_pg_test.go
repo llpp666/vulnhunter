@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"vulnhunter/engine/db"
 	actool "github.com/Autumn-27/norma/tool"
+	"vulnhunter/engine/db"
 )
 
 // ingest_scan_output (PG): an nmap file writes its assets through insert_assets

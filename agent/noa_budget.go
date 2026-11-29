@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"iter"
 
-	"vulnhunter/engine/sidequestion"
 	"github.com/Autumn-27/norma/llm"
+	"vulnhunter/engine/sidequestion"
 )
 
 // noaRequestOverhead covers request framing the input estimate does not count.

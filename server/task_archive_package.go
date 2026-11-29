@@ -15,8 +15,8 @@ import (
 	"strconv"
 	"strings"
 
-	pgdb "vulnhunter/engine/db"
 	"github.com/klauspost/compress/zstd"
+	pgdb "vulnhunter/engine/db"
 )
 
 const (

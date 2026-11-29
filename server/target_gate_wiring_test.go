@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
+	actool "github.com/Autumn-27/norma/tool"
 	"vulnhunter/engine/db"
 	"vulnhunter/engine/intercept"
 	"vulnhunter/engine/traffic"
-	actool "github.com/Autumn-27/norma/tool"
 )
 
 // The gate wired into the server: the exemption API, the exemptions derived

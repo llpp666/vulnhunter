@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"vulnhunter/engine/db"
-	"vulnhunter/engine/mcphttp"
 	"github.com/Autumn-27/norma/mcp"
 	actool "github.com/Autumn-27/norma/tool"
+	"vulnhunter/engine/db"
+	"vulnhunter/engine/mcphttp"
 )
 
 // mcpClient is the shared surface of a connected MCP server (stdio, Streamable HTTP,

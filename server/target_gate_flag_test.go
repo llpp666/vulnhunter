@@ -14,10 +14,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Autumn-27/norma/llm"
 	"vulnhunter/engine/agent"
 	"vulnhunter/engine/db"
 	"vulnhunter/engine/intercept"
-	"github.com/Autumn-27/norma/llm"
 )
 
 // Target-gate opt-in flag, pins and decisions over the real mux and the real

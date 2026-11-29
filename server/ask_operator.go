@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
+	actool "github.com/Autumn-27/norma/tool"
 	"vulnhunter/engine/agent"
 	"vulnhunter/engine/db"
 	"vulnhunter/engine/intercept"
-	actool "github.com/Autumn-27/norma/tool"
 )
 
 const askOperatorMaxImage = 10 << 20

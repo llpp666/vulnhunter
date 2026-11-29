@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"vulnhunter/engine/agent"
 	actool "github.com/Autumn-27/norma/tool"
+	"vulnhunter/engine/agent"
 )
 
 func TestRecordFactInputSchemaUpgrade(t *testing.T) {

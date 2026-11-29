@@ -6,9 +6,9 @@ import (
 	"iter"
 	"testing"
 
-	"vulnhunter/engine/db"
 	"github.com/Autumn-27/norma/agentcore"
 	"github.com/Autumn-27/norma/llm"
+	"vulnhunter/engine/db"
 )
 
 type captureUsageProvider struct {

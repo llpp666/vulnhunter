@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"vulnhunter/engine/llmrec"
 	"github.com/Autumn-27/norma/llm"
+	"vulnhunter/engine/llmrec"
 )
 
 // End-to-end through a real norma provider: the Capture rides the context into

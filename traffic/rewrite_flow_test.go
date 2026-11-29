@@ -25,9 +25,9 @@ import (
 	"testing"
 	"time"
 
-	"vulnhunter/engine/traffic/rewrite"
 	"github.com/gorilla/websocket"
 	mproxy "github.com/lqqyt2423/go-mitmproxy/proxy"
+	"vulnhunter/engine/traffic/rewrite"
 )
 
 // --- helpers ---------------------------------------------------------------

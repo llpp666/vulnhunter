@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"vulnhunter/engine/db"
 	actool "github.com/Autumn-27/norma/tool"
+	"vulnhunter/engine/db"
 )
 
 // guardTaskStore creates a throwaway task (PG) and returns its exploration store.

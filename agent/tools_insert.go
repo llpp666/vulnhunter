@@ -10,8 +10,8 @@ import (
 	"strconv"
 	"strings"
 
-	"vulnhunter/engine/db"
 	actool "github.com/Autumn-27/norma/tool"
+	"vulnhunter/engine/db"
 )
 
 // assetInterceptCandidates extracts the domain/IP/URL candidate strings of an

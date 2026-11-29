@@ -31,12 +31,12 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"vulnhunter/engine/db"
-	"vulnhunter/engine/traffic/rewrite"
 	"github.com/Autumn-27/norma/permission"
 	actool "github.com/Autumn-27/norma/tool"
 	mproxy "github.com/lqqyt2423/go-mitmproxy/proxy"
 	_ "modernc.org/sqlite"
+	"vulnhunter/engine/db"
+	"vulnhunter/engine/traffic/rewrite"
 )
 
 const indexSchema = `

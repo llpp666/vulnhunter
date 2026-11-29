@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"vulnhunter/engine/db"
 	"github.com/Autumn-27/norma/llm"
+	"vulnhunter/engine/db"
 )
 
 func TestLLMProfilePinRoundTrip(t *testing.T) {

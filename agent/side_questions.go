@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"strings"
 
-	"vulnhunter/engine/sidequestion"
 	"github.com/Autumn-27/norma/agentcore"
+	"vulnhunter/engine/sidequestion"
 )
 
 func attachSideCapture(ctx context.Context, opts *agentcore.Options) context.Context {

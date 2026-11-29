@@ -4,14 +4,14 @@ import (
 	"context"
 	"fmt"
 
-	"vulnhunter/engine/db"
-	"vulnhunter/engine/intercept"
 	"github.com/Autumn-27/norma/agentcore"
 	"github.com/Autumn-27/norma/harness"
 	"github.com/Autumn-27/norma/llm"
 	"github.com/Autumn-27/norma/permission"
 	actool "github.com/Autumn-27/norma/tool"
 	"github.com/Autumn-27/norma/transcript"
+	"vulnhunter/engine/db"
+	"vulnhunter/engine/intercept"
 )
 
 // MainAgent is the thin human-interface orchestrator (docs §4.2 / §7). The human

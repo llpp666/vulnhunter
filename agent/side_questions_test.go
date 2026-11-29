@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"vulnhunter/engine/db"
-	"vulnhunter/engine/sidequestion"
 	"github.com/Autumn-27/norma/llm"
 	"github.com/Autumn-27/norma/transcript"
+	"vulnhunter/engine/db"
+	"vulnhunter/engine/sidequestion"
 )
 
 type sideAgentProvider struct {

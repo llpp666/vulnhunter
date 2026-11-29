@@ -5,13 +5,13 @@ import (
 	"encoding/json"
 	"testing"
 
-	"vulnhunter/engine/db"
-	"vulnhunter/engine/guard"
-	"vulnhunter/engine/intercept"
 	"github.com/Autumn-27/norma/agentcore"
 	"github.com/Autumn-27/norma/llm"
 	"github.com/Autumn-27/norma/permission"
 	"github.com/Autumn-27/norma/tool"
+	"vulnhunter/engine/db"
+	"vulnhunter/engine/guard"
+	"vulnhunter/engine/intercept"
 )
 
 // Exercise the actual SDK event -> hook -> execution -> result path. No real

@@ -257,16 +257,16 @@ func shouldFailover(ctx context.Context, err error) bool {
 // on the no-failover path, because re-sending that body to a second key would only
 // spend credit on the same deterministic failure.
 var contentRejectMarkers = []string{
-	"违规请求",       // 当前对话包含违规请求，请新开对话后重试
-	"违规内容",       // 生成内容包含违规内容
+	"违规请求", // 当前对话包含违规请求，请新开对话后重试
+	"违规内容", // 生成内容包含违规内容
 	"内容违规",
 	"不符合服务使用规范", // 请求内容不符合服务使用规范，已拒绝处理
 	"服务使用规范",
-	"使用规范",       // shorter form used by some relays
-	"内容审计",       // 内容审计命中风险规则
-	"内容审核",       // 内容审核未通过
+	"使用规范", // shorter form used by some relays
+	"内容审计", // 内容审计命中风险规则
+	"内容审核", // 内容审核未通过
 	"审核未通过",
-	"已拒绝处理",      // trailing clause of the 400 body above
+	"已拒绝处理", // trailing clause of the 400 body above
 	"content_filter",
 	"content policy",
 	"content_policy",

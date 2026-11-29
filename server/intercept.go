@@ -12,11 +12,11 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Autumn-27/norma/llm"
 	"vulnhunter/engine/db"
 	"vulnhunter/engine/guard"
 	"vulnhunter/engine/intercept"
 	"vulnhunter/engine/llmrec"
-	"github.com/Autumn-27/norma/llm"
 )
 
 // judgeWorkerLane is the usage-ledger "worker" label for intercept fallback-judge

@@ -210,9 +210,9 @@ type Interceptor struct {
 	// names are generated per discovered server, so listing them one by one goes
 	// stale the moment a server adds or drops a tool.
 	enabledPrefixes []string
-	pending      *pendingManager
-	reviewer     Reviewer  // nil = freeform LLM fallback judge not wired
-	completer    Completer // nil = closed-question judge not wired
+	pending         *pendingManager
+	reviewer        Reviewer  // nil = freeform LLM fallback judge not wired
+	completer       Completer // nil = closed-question judge not wired
 	// upstreamProxy reports whether target traffic leaves through an upstream
 	// egress proxy (nil = no). Injected by the server layer.
 	upstreamProxy func() bool

@@ -9,10 +9,10 @@ import (
 	"strings"
 	"testing"
 
-	"vulnhunter/engine/agent"
-	"vulnhunter/engine/llmrec"
 	"github.com/Autumn-27/norma/llm"
 	"github.com/Autumn-27/norma/transcript"
+	"vulnhunter/engine/agent"
+	"vulnhunter/engine/llmrec"
 )
 
 // Full chain against a real PG: Recorder → norma provider → capturing transport

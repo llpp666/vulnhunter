@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Autumn-27/norma/llm"
 	"vulnhunter/engine/agent"
 	"vulnhunter/engine/db"
 	"vulnhunter/engine/llmrec"
-	"github.com/Autumn-27/norma/llm"
 )
 
 // Usage reported by one failed attempt, and by a successful one. A stream

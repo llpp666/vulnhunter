@@ -6,8 +6,8 @@ import (
 	"iter"
 	"testing"
 
-	"vulnhunter/engine/db"
 	"github.com/Autumn-27/norma/llm"
+	"vulnhunter/engine/db"
 )
 
 type failingProvider struct{ err error }
