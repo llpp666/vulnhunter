@@ -128,11 +128,20 @@ func (f hookReachFixture) assertToolDidNotRun(t *testing.T) {
 func TestPlannerToolCallReachesHooks(t *testing.T) {
 	f := newHookReachFixture(t)
 	hooks := &recordingHooks{}
-	planner := NewPlanner(toolCallThenStop("Bash", f.bash), "test-model", f.workDir, nil, 0, 3)
+	// The planner has no execution tools by design (see the comment above
+	// defaultToolsExcept("Bash", ...) in planner.go): a planner-side probe would
+	// skip the worker's discipline gates. Script a Write — a tool the planner does
+	// own — so the hook path is still exercised, with the marker file as proof that
+	// a non-blocking hook really would have executed it.
+	writeInput, err := json.Marshal(map[string]string{"file_path": f.marker, "content": "x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	planner := NewPlanner(toolCallThenStop("Write", string(writeInput)), "test-model", f.workDir, nil, 0, 3)
 	if _, _, err := planner.Plan(f.ctx, f.expID, nil, f.ts, "probe goal", nil, hooks, nil); err != nil {
 		t.Fatal(err)
 	}
-	hooks.assertOneScopedCall(t, "Bash", f.taskID)
+	hooks.assertOneScopedCall(t, "Write", f.taskID)
 	f.assertToolDidNotRun(t)
 }
 
