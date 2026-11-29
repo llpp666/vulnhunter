@@ -84,6 +84,23 @@ All notable changes to this project are documented in this file. The format is b
 - **Secrets at rest**: the credential-bearing columns and settings (LLM API keys and proxy, task credentials, MCP server env, notification channel config, search and proxy settings), the exec spec of custom tools and the evidence snapshot heads are encrypted in PostgreSQL with AES-256-GCM (`enc:v1:`) using `VH_SECRET_KEY`, else `keys/secret.key`; existing plaintext rows are backfilled once at startup, and a missing or wrong key while encrypted data exists refuses to start. This protects database dumps and backups, not a running instance (#213, #216, #217, #218).
 - **URL credentials are dropped before storage**: scan and bbot ingestion, the asset store and archive restore strip URL userinfo, so `https://user:pass@host/app` is stored and matched as `https://host/app` (#222, #223, #224).
 
+## [0.7.1] - 2026-11-29
+
+### Added
+
+- **`DISCLAIMER.md`** (bilingual): the full disclaimer — authorized-use scope, prohibited actions,
+  compliance responsibility, no-warranty, limitation of liability, relationship to upstream, and how
+  to report vulnerabilities. The README now opens with a GitHub `[!WARNING]` callout pointing at it,
+  and `NOTICE.md` §5 links to it.
+- Release archives now ship `LICENSE`, `NOTICE.md`, `DISCLAIMER.md` and `README.md` next to the
+  binary. Previously only `README.md` was packaged, so anyone who downloaded a zip received neither
+  the AGPL-3.0 license text nor the usage terms.
+
+### Fixed
+
+- `build.sh`: packaging copies the legal texts listed above instead of just `README.md` — AGPL-3.0
+  §4/§6 require the license to accompany object-code distribution.
+
 ## [0.7.0] - 2026-11-29
 
 **First public build of the VulnHunter fork**, based on `BaaRai/ARTEX` `main` @ `65045ef`

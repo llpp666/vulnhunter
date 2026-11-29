@@ -25,6 +25,17 @@ and every finding stays bound to the assets and HTTP traffic that prove it.
 
 </div>
 
+> [!WARNING]
+> **攻击性安全工具 · 仅限授权测试 / Offensive security tool — authorized testing only**
+>
+> VulnHunter 会对目标发起**真实的、具有入侵性的测试**。只可用于你拥有所有权的系统，或已取得所有者
+> **书面明确授权**的目标（含漏洞赏金/披露计划公布范围内的目标）。**未经授权对任何系统进行扫描、
+> 探测或攻击可能构成违法**（《中华人民共和国网络安全法》《刑法》第 285、286 条，以及你所在司法辖区
+> 的相应法律），由此产生的全部法律后果由使用者自行承担；作者与贡献者不承担任何责任。
+>
+> 本软件按“**原样**”提供，不附带任何明示或默示担保。**完整条款见 [DISCLAIMER.md](DISCLAIMER.md)；
+> 下载、安装或使用即视为已阅读并接受全部条款。**
+
 ---
 
 VulnHunter is a self-hosted, LLM-driven penetration testing platform. It is not a chat wrapper around
@@ -785,6 +796,9 @@ responsible for upstream defects or for any use of this software.
 ---
 
 ## License and disclaimer
+
+**完整免责声明 / Full disclaimer: [DISCLAIMER.md](DISCLAIMER.md)** — 授权使用范围、禁止行为、法律
+合规责任、无担保与责任限制。本节是其摘要。
 
 ### Open source license
 

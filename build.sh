@@ -185,7 +185,12 @@ package_binary() {
   fi
   cp -R skills "$package_root/"
   cp config.example.json "$package_root/"
-  if [ -f README.md ]; then cp README.md "$package_root/"; fi
+  # Legal texts travel with the binary: AGPL-3.0 requires the license to accompany
+  # object-code distribution, and the usage terms / disclaimer must be visible to
+  # whoever unpacks the archive without ever visiting the repository.
+  for doc in README.md LICENSE NOTICE.md DISCLAIMER.md; do
+    if [ -f "$doc" ]; then cp "$doc" "$package_root/"; fi
+  done
   (cd "$VH_PACKAGE_DIR" && zip -q -r -9 "$(basename "$archive")" "$(basename "$package_root")")
   rm -rf "$package_root"
   ok "Release archive: $archive"
